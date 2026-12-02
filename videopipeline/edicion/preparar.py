@@ -8,7 +8,7 @@ from pathlib import Path
 
 from videopipeline import subtitles
 from videopipeline.config import ENCUADRES, PipelineConfig
-from videopipeline.edicion import broll, graficos, numeros, pantalla, estilos, zonas as zonas_edicion
+from videopipeline.edicion import broll, cta, graficos, numeros, pantalla, estilos, zonas as zonas_edicion
 from videopipeline.edicion.componer import _duracion
 from videopipeline.subtitles import Palabra
 
@@ -96,6 +96,13 @@ def preparar(trabajo: Path) -> Path:
     en_pantalla = ("- no disponible",) if muestras is None else tuple(
         f"{c.t0:.2f}-{c.t1:.2f} «{c.visible}» (dicha «{c.palabra}» en {c.t_palabra:.2f})"
         for c in pantalla.coincidencias(muestras, palabras)) or ("- ninguna",)
+    seguir = dur - cta.DURACION_CTA  # el final acaba donde empieza el CTA de seguir
+    if dur < cta.MIN_DUR_MEGUSTA:
+        megusta = "sin me gusta (vídeo corto)"
+    else:
+        a, b = max(desde, cta.VENTANA_MEGUSTA[0] * dur), cta.VENTANA_MEGUSTA[1] * dur
+        megusta = (f"me gusta lo pone el código en un hueco libre de 3,3 s "
+                   f"entre el segundo {a:g} y el {b:g}")
     dichos = [f"{t:.2f} {_num(v)} «{pal}»{' %' if pct else ''}"
               for t, v, pal, pct in numeros.numeros_dichos(palabras)] or ["- ninguno"]
     lineas = [
@@ -107,10 +114,13 @@ def preparar(trabajo: Path) -> Path:
         f"- emojis: {'sí' if 'emoji' in estilo.tipos else 'no'}",
         f"- lectura de pantalla: {'no' if muestras is None else 'sí'}",
         "- B-roll: " + ("disponible" if broll.hay_clave() else "no disponible (falta la clave de Pixabay)"),
+        f"- CTA: {megusta}; seguir ocupa desde el segundo {seguir:g}; "
+        f"el `final`, si lo pones, acaba en el segundo {seguir:g}",
         "", "## Zonas",
         f"- zoom: {'posible' if zoom else 'no disponible'}",
         f"- gráficos permitidos desde el segundo {desde:g}",
         "",
+        "## Público", (datos.get("marca") or "").strip() or "- sin contexto de marca", "",
     ]
     caption = trabajo / "caption.md"
     if caption.exists():

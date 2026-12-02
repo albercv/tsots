@@ -1066,7 +1066,7 @@ def _encolar_edicion(carpeta: Path, nombre: str, config: PipelineConfig,
     return edicion.encolar(carpeta, nombre, [stem for stem, *_resto in cortes],
                            {stem: palabras for stem, palabras, _titulo in cortes},
                            opciones.estilo, zonas, config.idioma_subs, opciones.encuadre,
-                           dir_edicion=edicion.DIR_EDICION)
+                           dir_edicion=edicion.DIR_EDICION, marca=config.contexto_marca)
 
 
 def _ya_en_cola(archivo: Path) -> bool:
@@ -1181,4 +1181,4 @@ def editar_video(ficha: Ficha, config: PipelineConfig, opciones: OpcionesShorts)
     return len(edicion.encolar(
         final.parent, ficha.nombre, [final.stem], {final.stem: palabras},
         opciones.estilo, {final.stem: zonas}, idioma, encuadre,
-        dir_edicion=edicion.DIR_EDICION, grupo=str(final)))
+        dir_edicion=edicion.DIR_EDICION, grupo=str(final), marca=config.contexto_marca))

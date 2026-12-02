@@ -49,6 +49,30 @@ def test_contexto_tiene_palabras_y_reglas(tmp_path, video_vertical):
     assert "## Caption\nmi caption" in preparar(t).read_text("utf-8")
 
 
+def test_preparar_seccion_publico(tmp_path, video_vertical):
+    t = _trabajo(tmp_path, video_vertical, marca="  Hablo a pymes\n")
+    txt = preparar(t).read_text("utf-8")
+    assert "## Público\nHablo a pymes\n" in txt
+    assert txt.index("## Zonas") < txt.index("## Público")
+
+
+def test_preparar_sin_marca(tmp_path, video_vertical):
+    txt = preparar(_trabajo(tmp_path, video_vertical)).read_text("utf-8")
+    assert "## Público\n- sin contexto de marca" in txt
+
+
+def test_preparar_linea_cta(tmp_path, video_vertical, monkeypatch):
+    t = _trabajo(tmp_path, video_vertical)
+    # el vídeo de prueba dura 4 s: por debajo de 20 s no hay me gusta
+    assert "- CTA: sin me gusta (vídeo corto); seguir ocupa desde el segundo 0.7" in (
+        preparar(t).read_text("utf-8"))
+    monkeypatch.setattr("videopipeline.edicion.preparar._duracion", lambda _v: 60.0)
+    estilo = preparar(t).read_text("utf-8").split("## Estilo\n")[1].split("\n\n")[0]
+    assert ("- CTA: me gusta lo pone el código en un hueco libre de 3,3 s entre el segundo 15 "
+            "y el 36; seguir ocupa desde el segundo 56.7; el `final`, si lo pones, acaba en "
+            "el segundo 56.7") in estilo
+
+
 def _con_ocr(monkeypatch, llamadas=None):
     from videopipeline.edicion import pantalla
     from videopipeline.edicion.pantalla import Deteccion, Muestra
