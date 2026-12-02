@@ -41,7 +41,8 @@ def _mano() -> Image.Image:
 
 def _boton(tipo: str, pulsado: bool, paleta: Paleta) -> Image.Image:
     ico0, ico1, texto = _BOTON[tipo]
-    fondo, tinta = ((_ROJO if tipo == "megusta" else paleta.acento), _BLANCO) if pulsado else (_BLANCO, _TINTA)
+    color = _ROJO if tipo == "megusta" else paleta.acento
+    fondo, tinta, tinta_icono = (color, _BLANCO, _BLANCO) if pulsado else (_BLANCO, _TINTA, color)
     f = _fuente(paleta, 64)
     ancho, alto = 180 + _tam_texto(f, texto)[0], 130
     capa = Image.new("RGBA", (ancho + 40, alto + 40), (0, 0, 0, 0))
@@ -50,7 +51,7 @@ def _boton(tipo: str, pulsado: bool, paleta: Paleta) -> Image.Image:
     d = ImageDraw.Draw(capa)
     d.rounded_rectangle([20, 20, 20 + ancho, 20 + alto], radius=34, fill=(*fondo, 255))
     glifo = chr(int(_codepoints()[ico1 if pulsado else ico0], 16))
-    d.text((90, 20 + alto / 2), glifo, font=_fuente_iconos(76), fill=(*tinta, 255), anchor="mm")
+    d.text((90, 20 + alto / 2), glifo, font=_fuente_iconos(76), fill=(*tinta_icono, 255), anchor="mm")
     bb = f.getbbox(texto)
     d.text((140, 20 + alto / 2 - (bb[1] + bb[3]) / 2), texto, font=f, fill=(*tinta, 255))
     return capa
@@ -59,7 +60,7 @@ def _boton(tipo: str, pulsado: bool, paleta: Paleta) -> Image.Image:
 def _partir(texto: str) -> list[str]:
     """Dos líneas por el espacio más cercano al centro; sin espacios, por la mitad."""
     espacios = [i for i, c in enumerate(texto) if c == " "]
-    if not espacios:
+    if not espacios:  # una pregunta sin espacios no cabría ni a 30 px en una sola línea
         return [texto[:len(texto) // 2], texto[len(texto) // 2:]]
     i = min(espacios, key=lambda i: abs(i - len(texto) / 2))
     return [texto[:i], texto[i + 1:]]
