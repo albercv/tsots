@@ -3,6 +3,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from videopipeline import i18n
 from videopipeline.errores import (
     Diagnostico,
@@ -125,6 +127,15 @@ def test_explicar_ollama_no_responde():
     d = explicar("Ollama no responde en http://localhost:11434 tras 15 s")
     assert d.conocido
     assert "11434" in d.causa or "11434" in d.solucion
+
+
+@pytest.mark.parametrize("mensaje", [
+    "El modelo gemma4:12b-mlx no terminó de responder en 300 s",
+    "El modelo gemma4:12b-mlx se alargó más de 4096 tokens sin terminar la respuesta",
+])
+def test_explicar_modelo_embalado_no_culpa_a_ollama(mensaje):
+    d = explicar(mensaje)
+    assert d.conocido and "11434" not in d.solucion and "ollama serve" not in d.solucion
 
 
 def test_explicar_reconoce_mensaje_traducido_al_ingles(tmp_path):

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: The Silence of the Shorts\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 11:36+0100\n"
+"POT-Creation-Date: 2026-12-02 15:05+0100\n"
 "PO-Revision-Date: 2026-09-11 08:30+0200\n"
 "Last-Translator: Alberto Carrasco <alberto.carrasco@evolve2digital.com>\n"
 "Language-Team: English\n"
@@ -641,6 +641,9 @@ msgstr "The glossary of terms failed: {error}. Using the uncorrected transcript.
 msgid "El modelo Whisper se descargará al primer uso ({tamano})."
 msgstr "The Whisper model will be downloaded on first use ({tamano})."
 
+msgid "El modelo de lenguaje se quedó escribiendo sin cerrar la respuesta. Pasa de vez en cuando; Ollama funciona."
+msgstr "The language model kept writing without closing its answer. It happens now and then; Ollama is working."
+
 msgid "El modelo de limpieza (ClearVoice) o Whisper han agotado la RAM/GPU. Los vídeos largos a 48 kHz cargan el audio completo en memoria."
 msgstr "The cleaning model (ClearVoice) or Whisper ran out of RAM/GPU. Long videos at 48 kHz load the whole audio into memory."
 
@@ -648,8 +651,19 @@ msgstr "The cleaning model (ClearVoice) or Whisper ran out of RAM/GPU. Long vide
 msgid "El modelo no propuso un título de 3 a 5 palabras: «{titulo}»"
 msgstr "The model did not propose a title of 3 to 5 words: “{titulo}”"
 
+msgid "El modelo no terminó la respuesta"
+msgstr "The model did not finish its answer"
+
 msgid "El modelo se descargará al primer uso."
 msgstr "The model will be downloaded on first use."
+
+#, python-brace-format
+msgid "El modelo {modelo} no terminó de responder en {segundos:.0f} s"
+msgstr "The model {modelo} did not finish answering in {segundos:.0f} s"
+
+#, python-brace-format
+msgid "El modelo {modelo} se alargó más de {tokens} tokens sin terminar la respuesta"
+msgstr "The model {modelo} ran past {tokens} tokens without finishing its answer"
 
 msgid "El perfil del servicio donde conectaste tus redes."
 msgstr "The service profile where you connected your networks."
@@ -2354,6 +2368,9 @@ msgstr "Re-read the models installed in Ollama (after an ollama pull)."
 
 msgid "Volver a procesar"
 msgstr "Process again"
+
+msgid "Vuelve a intentarlo. Si se repite con el mismo vídeo, elige en el panel otro modelo para el caption."
+msgstr "Try again. If it happens again with the same video, pick another caption model in the panel."
 
 #, python-brace-format
 msgid "Vía {servicio}"
