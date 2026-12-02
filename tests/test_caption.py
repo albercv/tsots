@@ -333,3 +333,13 @@ def test_prompt_hashtags_solo_del_video_y_conserva_la_marca(idioma, instruccion,
     system = cap.construir_mensajes("t", MARCA_CON_FIJOS, idioma)[0]["content"]
     assert instruccion in system.split("hashtags", 1)[1]
     assert cabecera in system and MARCA_CON_FIJOS in system
+
+
+def test_terminos_del_glosario_que_el_video_no_dice_tampoco_son_hashtags():
+    # El perfil de SIX Podcast no tiene marca, pero el glosario sí lleva Evolve2Digital.
+    r = _respuesta_ok()
+    r["hashtags"] = ["#evolve2digital", "#claude", "#binance", "#phishing", "#cripto"]
+    c = cap.generar("Claude y el ataque a Binance por phishing.", "", "m",
+                    cliente=lambda *a: r, terminos=("Evolve2Digital", "Claude"))
+    assert c.hashtags[:4] == ["#claude", "#binance", "#phishing", "#cripto"]
+    assert "#evolve2digital" not in c.hashtags

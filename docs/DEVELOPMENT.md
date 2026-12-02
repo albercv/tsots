@@ -617,7 +617,8 @@ the caption and the LinkedIn post, never their hashtags:
    lists some. The LinkedIn style example carries no hashtags.
 2. `caption.es_de_la_marca` drops, whatever the model said, any hashtag or
    keyword whose squashed form (lowercase, no accents, no spaces) appears in
-   the brand context but not in the transcript. A hashtag the video does say
+   the brand context (or, for the caption, the glossary terms) but not in
+   the transcript. A hashtag the video does say
    (`#iaparapymes` for "IA para pymes") stays. The caption fills up to
    `NUM_HASHTAGS` from the remaining keywords; the keywords are also the
    YouTube and blog tags, so the same filter applies to them.

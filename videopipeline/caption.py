@@ -278,7 +278,8 @@ def generar(
         modelo, construir_mensajes(transcripcion, contexto_marca, idioma, terminos),
         ESQUEMA
     )
-    return _validar(datos, contexto_marca, transcripcion)
+    # Los términos del glosario cuentan como marca: sin el vídeo, no son hashtags.
+    return _validar(datos, "\n".join([contexto_marca, *terminos]), transcripcion)
 
 
 def escribir_md(caption: Caption, ruta: Path) -> None:
