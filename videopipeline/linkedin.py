@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 from typing import Callable
 
-from .caption import HASHTAGS_GENERICOS, _normalizar_hashtag, recortar
+from .caption import HASHTAGS_GENERICOS, _normalizar_hashtag, es_de_la_marca, recortar
 from .i18n import _
 from .ollama import chat_json
 from .steps import PasoFallido
@@ -46,9 +46,7 @@ claude update
 
 Lo interesante no es solo el ahorro. Es la lección de fondo: cuando montas agentes en paralelo, el coste no está solo en el trabajo que hacen, sino en quién los supervisa y cuánto lee para hacerlo. Conviene revisarlo en cualquier sistema multiagente que tengas en tu empresa.
 
-¿Ya lo has actualizado?
-
-#ClaudeCode #Anthropic #AgentesDeIA #IAparaPymes #Evolve2Digital"""
+¿Ya lo has actualizado?"""
 
 # Prompt del LLM: no es texto de interfaz (no se traduce con gettext).
 _SYSTEM_ES = (
@@ -62,7 +60,9 @@ _SYSTEM_ES = (
     "lista corta tipo «Qué significa en la práctica:» con líneas que empiezan "
     "por una flecha (→), una conclusión concreta y aplicable, y una pregunta "
     "final al lector.\n"
-    "- hashtags: entre 3 y 5, relevantes al tema, que irán al final del post.\n"
+    "- hashtags: entre 3 y 5, relevantes al tema, que irán al final del post. "
+    "Solo sobre los temas de la transcripción: ni nombres de marca, canal o "
+    "empresa ni hashtags fijos, aunque el contexto de marca los pida.\n"
     "- ideas: 3 ideas clave del vídeo, cada una un titular corto (de 4 a 10 "
     "palabras) que se entienda solo, sin leer el post, para ponerlo sobre una "
     "imagen. Sin hashtags ni emojis.\n"
@@ -88,7 +88,9 @@ _SYSTEM_EN = (
     "like \"What this means in practice:\" with lines starting with an arrow "
     "(→), a concrete actionable takeaway, and a closing question to the "
     "reader.\n"
-    "- hashtags: 3 to 5, relevant to the topic, to be placed at the end.\n"
+    "- hashtags: 3 to 5, relevant to the topic, to be placed at the end. Only "
+    "about the topics of the transcript: no brand, channel or company names "
+    "and no fixed hashtags, even if the brand context asks for them.\n"
     "- ideas: 3 key ideas from the video, each a short headline (4 to 10 "
     "words) that stands on its own, without reading the post, to be placed on "
     "an image. No hashtags or emojis.\n"
@@ -121,11 +123,13 @@ def construir_mensajes(transcripcion: str, contexto_marca: str,
     system = _SYSTEM_EN if ingles else _SYSTEM_ES
     if contexto_marca.strip():
         if ingles:
-            system += ("\n\nBrand context (respect it in tone, name and call to "
-                       f"action):\n{contexto_marca.strip()}")
+            system += ("\n\nBrand context (respect it in the tone, name and call "
+                       "to action of the text; it does not decide the hashtags):\n"
+                       f"{contexto_marca.strip()}")
         else:
             system += ("\n\nContexto de marca (respétalo en tono, nombre y "
-                       f"llamada a la acción):\n{contexto_marca.strip()}")
+                       "llamada a la acción del texto; no decide los hashtags):\n"
+                       f"{contexto_marca.strip()}")
     etiqueta = "Transcript" if ingles else "Transcripción"
     return [
         {"role": "system", "content": system},
@@ -191,7 +195,8 @@ def generar(transcripcion: str, contexto_marca: str, modelo: str,
         )
     elegidos: list[str] = []
     for h in map(_normalizar_hashtag, map(str, hashtags)):
-        if h and h not in elegidos and h not in HASHTAGS_GENERICOS:
+        if (h and h not in elegidos and h not in HASHTAGS_GENERICOS
+                and not es_de_la_marca(h, contexto_marca, transcripcion)):
             elegidos.append(h)
     texto = _cortar_por_parrafo(_limpiar(texto))
     if elegidos:

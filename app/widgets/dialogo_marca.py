@@ -24,9 +24,9 @@ class DialogoMarca(QDialog):
         layout = QVBoxLayout(self)
         ayuda = QLabel(
             _(
-                "Quién eres, a quién hablas, tono, llamada a la acción "
-                "habitual, hashtags que quieres siempre. Se envía al modelo "
-                "con cada vídeo."
+                "Quién eres, a quién hablas, tono y llamada a la acción "
+                "habitual. Se envía al modelo con cada vídeo; los hashtags "
+                "salen solo de lo que se dice en el vídeo."
             )
         )
         ayuda.setWordWrap(True)
@@ -36,8 +36,7 @@ class DialogoMarca(QDialog):
         self.editor.setPlaceholderText(
             _(
                 "Ej.: Soy Alberto, consultor de IA para pymes (Evolve2Digital). "
-                "Tono directo y cercano. CTA: sígueme para más. Hashtags fijos: "
-                "#evolve2digital #iaparapymes"
+                "Tono directo y cercano. CTA: sígueme para más."
             )
         )
         layout.addWidget(self.editor, 1)

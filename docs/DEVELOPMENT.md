@@ -605,6 +605,27 @@ the shorts folder, a failure halfway and a base edited outside the app.
 To check by hand: **Create shorts** on a 5+ minute video, open
 `shorts.json`, then run it again and read the replace prompt.
 
+## Hashtags and the brand context
+
+Hashtags describe the video and nothing else. The brand context («Marca…»,
+`PipelineConfig.contexto_marca`) steers the tone, name and call to action of
+the caption and the LinkedIn post, never their hashtags:
+
+1. The caption and LinkedIn prompts (`caption.py`, `linkedin.py`, ES and EN)
+   ask for hashtags only about the transcript's topics, with no brand,
+   channel or company names and no fixed hashtags, even if the brand context
+   lists some. The LinkedIn style example carries no hashtags.
+2. `caption.es_de_la_marca` drops, whatever the model said, any hashtag or
+   keyword whose squashed form (lowercase, no accents, no spaces) appears in
+   the brand context (or, for the caption, the glossary terms) but not in
+   the transcript. A hashtag the video does say
+   (`#iaparapymes` for "IA para pymes") stays. The caption fills up to
+   `NUM_HASHTAGS` from the remaining keywords; the keywords are also the
+   YouTube and blog tags, so the same filter applies to them.
+
+Captions written before this rule keep their hashtags until the caption is
+redone.
+
 ## Glossary of terms
 
 `videopipeline/glosario.py` (pure, no I/O). The user's text (QSettings key

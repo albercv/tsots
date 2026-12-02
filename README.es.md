@@ -118,7 +118,9 @@ SIN_DOCK=1 ./instalar.command     # sin icono en el Dock
    - **Caption SEO**: genera `nombre_limpio.md` con título, caption y
      los 5 hashtags que mejor describen lo que se dice en el vídeo. **Marca…** guarda un
      texto con quién eres, tu tono y tu llamada a la acción para que el
-     texto suene a ti. **Modelo** lista los modelos de Ollama instalados en
+     texto suene a ti. Los hashtags no salen de ahí, solo de lo que se dice
+     en el vídeo: aunque la marca pida hashtags fijos, no se ponen si el
+     vídeo no los menciona. **Modelo** lista los modelos de Ollama instalados en
      tu Mac; los que no caben en memoria aparecen deshabilitados y el
      tooltip dice por qué.
    - **Blog** y **LinkedIn** (dos casillas en la sección Caption SEO, una

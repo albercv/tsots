@@ -137,3 +137,21 @@ def test_rutas_del_editado_son_las_de_su_original(tmp_path):
     final.write_bytes(b"MP4")
     assert rutas(editado) == rutas(final)
     assert rutas(final)[0].name == "x_limpio.linkedin.md"
+
+
+MARCA_CON_FIJOS = "Evolve2Digital. Hashtags fijos: #evolve2digital #iaparapymes"
+
+
+def test_quita_hashtags_de_la_marca_que_el_video_no_menciona():
+    hs = ["#evolve2digital", "#podcast", "#iaparapymes", "#inversion"]
+    texto, _ideas = generar("Podcast sobre inversión", MARCA_CON_FIJOS, "m",
+                            cliente=lambda *a: {"texto": "x" * 1400, "hashtags": hs})
+    assert texto.rsplit("\n\n", 1)[1] == "#podcast #inversion"
+
+
+def test_ejemplo_sin_hashtags_y_prompt_pide_solo_los_del_video():
+    assert "#" not in EJEMPLO_ES
+    for idioma, instruccion in (("es", "aunque el contexto de marca los pida"),
+                                ("en", "even if the brand context asks for them")):
+        system = construir_mensajes("t", MARCA_CON_FIJOS, idioma)[0]["content"]
+        assert instruccion in system and MARCA_CON_FIJOS in system
