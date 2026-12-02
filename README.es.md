@@ -403,6 +403,9 @@ sonidos, en el estilo que elijas. El original queda intacto donde estaba.
   («no funciona», «no se puede»); una negación normal no la lleva (si no, el
   plan se rechaza). Cada short empieza la rotación de transiciones (y sus
   whooshes) en una distinta.
+- **Llamadas a la acción:** cada short editado lleva tres llamadas a la
+  acción animadas: me gusta, comentar (con una pregunta sobre el momento más
+  polémico) y Sígueme.
 - **Recursos explicativos:** además de rótulos y contadores, Claude puede
   señalar un texto que ya sale en pantalla (círculo, flecha o subrayado),
   ampliar un texto pequeño en una tarjeta con lupa, tapar la imagen o ponerse

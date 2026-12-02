@@ -35,7 +35,8 @@ terminen. No los lances en segundo plano.
 5. Ejecuta `./tsots verificar .` y lee con Read `<trabajo>/verificacion.png`.
    Si en algún fotograma ves texto cortado, un gráfico sobre los subtítulos o
    sobre el título, o falta un elemento, o la flecha o la lupa no señalan el
-   texto correcto, o el B-roll no tiene que ver con lo que se dice: corrige `plan.json` y repite los
+   texto correcto, o el B-roll no tiene que ver con lo que se dice, o la
+   pregunta de `comenta` no se lee entera: corrige `plan.json` y repite los
    pasos 3 a 5 **una sola vez**.
 6. Para. No ejecutes nada más ni toques ningún otro fichero.
 
@@ -53,7 +54,8 @@ Si un comando te pide aprobación o se deniega, no busques otra forma: para.
     {"t": 56.60, "palabra": "negocio",  "tipo": "contador", "lista": 1, "num": 1, "texto": "NEGOCIO"},
     {"t": 24.30, "tipo": "transicion"},
     {"t": 40.10, "palabra": "Revisión", "tipo": "senalar", "pantalla": "Revisión", "forma": "flecha"},
-    {"t": 44.00, "palabra": "factura", "tipo": "lupa",     "pantalla": "Factura 2024"},
+    {"t": 41.20, "palabra": "inteligente", "tipo": "comenta", "pregunta": "¿Dejarías que una IA mande en tu empresa?"},
+    {"t": 44.60, "palabra": "factura", "tipo": "lupa",     "pantalla": "Factura 2024"},
     {"t": 48.50, "palabra": "oficina", "tipo": "broll",    "buscar": "busy open plan office"},
     {"t": 54.66, "palabra": "documentos", "tipo": "icono", "icono": "documento"},
     {"t": 30.20, "palabra": "años",    "tipo": "dato",     "valor": 10, "texto": "AÑOS DE CASOS"},
@@ -63,7 +65,8 @@ Si un comando te pide aprobación o se deniega, no busques otra forma: para.
 }
 ```
 
-`final` es opcional. `etiqueta` y `titulo`: `texto` es una lista de 1 o 2
+`final` es opcional y acaba donde empieza «Sígueme» (lo dice la línea
+`CTA` de `## Estilo`). `etiqueta` y `titulo`: `texto` es una lista de 1 o 2
 líneas. `contador`: `texto` es una sola cadena de 22 caracteres como mucho.
 
 | tipo | cuándo usarlo |
@@ -80,6 +83,7 @@ líneas. `contador`: `texto` es una sola cadena de 22 caracteres como mucho.
 | broll | Algo concreto que se nombra y no se ve: `buscar` son de 2 a 6 palabras en inglés, concretas y visuales. Dura 2,5 s. Solo si `B-roll: disponible`. |
 | icono | Un concepto abstracto con icono en `## Iconos`: `icono` es su nombre exacto. Dura 1,6 s. |
 | dato | Un número dicho (`## Números dichos`): `valor` numérico, `texto` de 22 caracteres como mucho y `unidad` `"%"` si se dice «por ciento». Dura 2,4 s. |
+| comenta | Obligatorio, uno solo, salvo que el contexto diga que no cabe. Justo al acabar la frase más polémica: `palabra` es la última palabra de esa frase. Dura 3,3 s y ocupa la zona superior en exclusiva (ni emojis ni iconos a la vez). `pregunta`: ver abajo. |
 | zoom | Una frase enfática. Dura de 2 a 5 s (`t1` − `t0`) y nunca se solapa con otro zoom. Sin `palabra`. |
 
 ## Elegir el recurso
@@ -107,19 +111,48 @@ Para cada momento, elige el primer recurso que encaje, en este orden:
   otro momento visual (sí con una `transicion`). Las búsquedas, en inglés,
   concretas y visuales («hands typing on laptop», no «productividad»).
 - Variedad: no pongas 3 momentos seguidos del mismo tipo. Ningún tipo es
-  obligatorio: no sigas una receta fija (título, golpe, error, transiciones…);
+  obligatorio salvo `comenta`: no sigas una receta fija (título, golpe, error, transiciones…);
   pon solo lo que encaje con lo que se dice en este vídeo.
 - Si en `## Estilo` pone `B-roll: no disponible` o `lectura de pantalla: no`,
   no uses esos tipos (`broll`; `senalar` y `lupa`).
+
+## La pregunta de comenta
+
+1. Sale de algo discutible que **se dice** en el vídeo.
+2. Apunta al **deseo o problema que le quita el sueño al público** del
+   canal, según `## Público` del contexto: dinero, en qué confiar, tiempo,
+   privacidad…
+3. **Siempre polémica, cuanto más mejor:** toma una postura fuerte o enfrenta
+   dos bandos.
+4. **No miente ni promete nada falso,** y no ataca a personas ni a colectivos
+   (sí a ideas, herramientas o hábitos).
+5. Se responde fácil: sí o no, o uno u otro.
+6. Como mucho 45 caracteres, empieza por «¿» y acaba en «?», sin emojis.
+7. Si de verdad no hay nada discutible: «¿Tú qué opinas?».
+
+Ejemplos:
+- 0:48, «¿estamos midiendo su inteligencia o su capacidad para resolver un
+  examen que ya conocen?» → «¿Los rankings de IA son una estafa?»
+- 0:41, Nimble ha sido el más inteligente en la partida → «¿Dejarías que una
+  IA mande en tu empresa?»
+- 0:24, «qué modelos de IA local merecen realmente la pena» → «¿Pagar IA en
+  la nube es tirar el dinero?»
 
 ## Reglas
 
 - `palabra`: la palabra exacta tal como aparece en `## Palabras` del contexto.
   Obligatoria en todos los tipos salvo `transicion` y `zoom`.
-- Los textos van en MAYÚSCULAS, con 26 caracteres como mucho por línea.
+- Los textos van en MAYÚSCULAS, con 26 caracteres como mucho por línea
+  (la `pregunta` de `comenta` no: va como en los ejemplos).
 - Sin emojis ni flechas dentro de los textos.
 - No repitas el mismo emoji dos veces seguidas.
-- No superes el máximo de momentos que dice el contexto.
+- No superes el máximo de momentos que dice el contexto (`comenta` no
+  cuenta).
+- «Me gusta» y «Sígueme» los pone el código, no tú. Deja libre de momentos
+  visuales un hueco de 3,3 s en el tramo que indica la línea `CTA` de
+  `## Estilo`, y no pongas nada visual desde el segundo en que empieza
+  «Sígueme» (los últimos 3,3 s).
+- `## Público` dice a quién se dirige el canal: úsalo para la pregunta.
 - Nada antes del segundo que indica el contexto, salvo `zoom` y `golpe`.
 - Densidad: un momento cada 3 a 5 s en estilo divertido; menos en formal y
   académico.

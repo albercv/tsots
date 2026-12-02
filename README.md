@@ -406,6 +406,9 @@ sounds, in the style you choose. The untouched original stays where it is.
   be done ("no funciona", "no se puede"); a plain negation does not get it
   (otherwise the plan is rejected). Each short starts the transition
   rotation (and its whooshes) at a different one.
+- **Calls to action:** every edited short carries three animated calls to
+  action: like, comment (with a question about the most controversial
+  moment) and Follow.
 - **Explanatory visuals:** besides labels and counters, Claude can point at
   text that already shows on screen (a circle, arrow or underline), blow up a
   small piece of text in a magnifier card, cover or sit beside the footage
