@@ -83,7 +83,7 @@ líneas. `contador`: `texto` es una sola cadena de 22 caracteres como mucho.
 | broll | Algo concreto que se nombra y no se ve: `buscar` son de 2 a 6 palabras en inglés, concretas y visuales. Dura 2,5 s. Solo si `B-roll: disponible`. |
 | icono | Un concepto abstracto con icono en `## Iconos`: `icono` es su nombre exacto. Dura 1,6 s. |
 | dato | Un número dicho (`## Números dichos`): `valor` numérico, `texto` de 22 caracteres como mucho y `unidad` `"%"` si se dice «por ciento». Dura 2,4 s. |
-| comenta | Obligatorio, uno solo, salvo que el contexto diga que no cabe. Justo al acabar la frase más polémica: `palabra` es la última palabra de esa frase. Dura 3,3 s y ocupa la zona superior en exclusiva (ni emojis ni iconos a la vez). `pregunta`: ver abajo. |
+| comenta | Obligatorio, uno solo, salvo que la línea `CTA` de `## Estilo` diga «comentar: no cabe en este vídeo»; si da una ventana, `t` cae dentro de ella. Justo al acabar la frase más polémica: `palabra` es la última palabra de esa frase. Dura 3,3 s y ocupa la zona superior en exclusiva (ni emojis ni iconos a la vez). `pregunta`: ver abajo. |
 | zoom | Una frase enfática. Dura de 2 a 5 s (`t1` − `t0`) y nunca se solapa con otro zoom. Sin `palabra`. |
 
 ## Elegir el recurso
@@ -143,7 +143,7 @@ Ejemplos:
 - `palabra`: la palabra exacta tal como aparece en `## Palabras` del contexto.
   Obligatoria en todos los tipos salvo `transicion` y `zoom`.
 - Los textos van en MAYÚSCULAS, con 26 caracteres como mucho por línea
-  (la `pregunta` de `comenta` no: va como en los ejemplos).
+  (la `pregunta` de `comenta` no: en minúsculas normales, como en los ejemplos, hasta 45 caracteres).
 - Sin emojis ni flechas dentro de los textos.
 - No repitas el mismo emoji dos veces seguidas.
 - No superes el máximo de momentos que dice el contexto (`comenta` no

@@ -612,6 +612,12 @@ The three CTAs own the top zone (only `senalar` may overlap them), do not
 count for the style's density, and the validator rejects a plan that leaves
 no gap for *like*. The optional `final` card is moved earlier: it now ends
 where *follow* starts, `[dur − 3.3 − DURACION_FINAL, dur − 3.3]`.
+`comenta` is required only when its start window, counted as if there were a
+`final`, is at least `MIN_VENTANA_COMENTA` (2 s) wide; `preparar` writes that
+window, or «no cabe», in the `CTA` line of `## Estilo`.
+Re-rendering a plan validated before this change always adds the CTAs, so its
+visuals may overlap «Sígueme» or the moved `final`; only a manual re-render
+reaches this.
 `edicion.encolar(…, marca=…)` stores `config.contexto_marca` as `"marca"` in
 `trabajo.json`, and `preparar` writes it under `## Público` in
 `contexto.md` (old jobs get «- sin contexto de marca»). `verificar` adds a

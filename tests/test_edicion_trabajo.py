@@ -64,13 +64,26 @@ def test_preparar_sin_marca(tmp_path, video_vertical):
 def test_preparar_linea_cta(tmp_path, video_vertical, monkeypatch):
     t = _trabajo(tmp_path, video_vertical)
     # el vídeo de prueba dura 4 s: por debajo de 20 s no hay me gusta
-    assert "- CTA: sin me gusta (vídeo corto); seguir ocupa desde el segundo 0.7" in (
-        preparar(t).read_text("utf-8"))
+    assert ("- CTA: sin me gusta (vídeo corto); comentar: no cabe en este vídeo, no lo pongas; "
+            "seguir ocupa desde el segundo 0.70") in preparar(t).read_text("utf-8")
     monkeypatch.setattr("videopipeline.edicion.preparar._duracion", lambda _v: 60.0)
     estilo = preparar(t).read_text("utf-8").split("## Estilo\n")[1].split("\n\n")[0]
-    assert ("- CTA: me gusta lo pone el código en un hueco libre de 3,3 s entre el segundo 15 "
-            "y el 36; seguir ocupa desde el segundo 56.7; el `final`, si lo pones, acaba en "
-            "el segundo 56.7") in estilo
+    assert ("- CTA: me gusta lo pone el código en un hueco libre de 3,3 s entre el segundo 15.00 "
+            "y el 36.00; comentar: entre el segundo 2.50 y el 49.70; seguir ocupa desde el segundo 56.70; "
+            "el `final`, si lo pones, acaba en el segundo 56.70") in estilo
+    # redondeo prudente: el inicio de una ventana hacia arriba, el fin hacia abajo
+    monkeypatch.setattr("videopipeline.edicion.preparar._duracion", lambda _v: 63.68)
+    estilo = preparar(t).read_text("utf-8").split("## Estilo\n")[1].split("\n\n")[0]
+    assert "entre el segundo 15.92 y el 38.20; comentar: entre el segundo 2.50 y el 53.38; " \
+           "seguir ocupa desde el segundo 60.38" in estilo
+
+
+def test_preparar_tipos_permitidos_con_comenta(tmp_path, video_vertical):
+    t = _trabajo(tmp_path, video_vertical)
+    datos = json.loads((t / "trabajo.json").read_text("utf-8"))
+    (t / "trabajo.json").write_text(json.dumps({**datos, "estilo": "formal"}), "utf-8")
+    linea = next(l for l in preparar(t).read_text("utf-8").splitlines() if l.startswith("- tipos permitidos"))
+    assert "comenta" in linea.split(", ")
 
 
 def _con_ocr(monkeypatch, llamadas=None):
