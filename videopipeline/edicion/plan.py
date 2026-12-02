@@ -205,6 +205,11 @@ def inicio_final(dur: float, cta_: bool = True) -> float:
     return dur - DURACION_FINAL - (cta_mod.DURACION_CTA if cta_ else 0.0)
 
 
+def ventana_comenta(dur: float, zonas: dict) -> tuple[float, float]:
+    """Dónde puede empezar comenta, contando por prudencia con un `final` aunque no lo haya."""
+    return _desde(zonas), inicio_final(dur) - cta_mod.DURACION_CTA
+
+
 def ocupados_superiores(momentos: list[Momento], final: dict | None, dur: float,
                         cta_: bool = True) -> list[tuple[float, float]]:
     """Intervalos de la zona superior: lo que el me gusta no puede pisar (los zooms no cuentan)."""
@@ -254,13 +259,16 @@ def validar(plan: Plan, palabras: list[Palabra], zonas: dict, estilo: Estilo,
     hasta = (zonas.get("titulo") or {}).get("hasta")
     # cola reservada al final del vídeo: CTA de seguir y, si lo hay, el rótulo final
     cola = (cta_mod.DURACION_CTA if cta else 0.0) + (DURACION_FINAL if plan.final is not None else 0.0)
+    a_com, b_com = ventana_comenta(duracion, zonas)
+    cabe = b_com - a_com >= cta_mod.MIN_VENTANA_COMENTA
+    permitidos = ", ".join(sorted({*estilo.tipos, "comenta"}))
     for i, m in enumerate(plan.momentos):
         etq = f"Momento {i} ({m.tipo})"
         m = replace(m)
         nuevos.append(m)
         if m.tipo not in estilo.tipos and m.tipo != "comenta":
             errs.append(f"{etq}: el estilo '{estilo.id}' no permite el tipo '{m.tipo}'; "
-                        f"permitidos: {', '.join(sorted(estilo.tipos))}")
+                        f"permitidos: {permitidos}")
             continue
         if m.tipo == "zoom":
             if m.t0 is None or m.t1 is None:
@@ -343,8 +351,10 @@ def validar(plan: Plan, palabras: list[Palabra], zonas: dict, estilo: Estilo,
         elif m.tipo == "comenta":
             errs += _revisar_pregunta(m.pregunta, etq)
             if m.t + cta_mod.DURACION_CTA > duracion - cola + 1e-9:
-                errs.append(f"{etq}: el CTA de comentar dura {cta_mod.DURACION_CTA:g} s y debe acabar antes de "
-                            f"{duracion - cola:g} s (los últimos {cola:g} s son para el final y el CTA de seguir)")
+                errs.append(f"{etq}: el CTA de comentar dura {cta_mod.DURACION_CTA_TXT} s y debe acabar antes de "
+                            f"{duracion - cola:g} s (los últimos " + f"{cola:g}".replace(".", ",")
+                            + " s son para el final y el CTA de seguir)"
+                            + ("; si no cabe, quita el momento comenta" if not cabe else ""))
 
     max_broll = math.ceil(duracion / 15)
     n_broll = sum(1 for m in plan.momentos if m.tipo == "broll")
@@ -359,14 +369,13 @@ def validar(plan: Plan, palabras: list[Palabra], zonas: dict, estilo: Estilo,
 
     if cta:
         n_com = sum(1 for m in plan.momentos if m.tipo == "comenta")
-        cabe = duracion - cola - cta_mod.DURACION_CTA - _desde(zonas) >= 0
         if n_com > 1 or (n_com == 0 and cabe):
             errs.append(f"Hay {n_com} momentos 'comenta'; debe haber exactamente uno, al acabar la frase "
                         "más polémica, con una 'pregunta' para los comentarios")
         if duracion >= cta_mod.MIN_DUR_MEGUSTA and cta_mod.hueco_megusta(
                 ocupados_superiores(nuevos, plan.final, duracion), duracion, _desde(zonas)) is None:
             a, b = max(_desde(zonas), cta_mod.VENTANA_MEGUSTA[0] * duracion), cta_mod.VENTANA_MEGUSTA[1] * duracion
-            errs.append(f"No queda un hueco de 3,3 s libre en la zona superior entre el segundo {a:g} y el {b:g} "
+            errs.append(f"No queda un hueco de {cta_mod.DURACION_CTA_TXT} s libre en la zona superior entre el segundo {a:g} y el {b:g} "
                         "para el CTA de me gusta; quita o mueve un momento de ese tramo")
 
     if plan.final is not None:
@@ -386,7 +395,7 @@ def validar(plan: Plan, palabras: list[Palabra], zonas: dict, estilo: Estilo,
             ia, ta, sa, ea, ma = items[a]
             ib, tb, sb, eb, mb = items[b]
             sol = min(ea, eb) - max(sa, sb)
-            nom = lambda i, t: {"final": "el final", "sigue": "el CTA de seguir (últimos 3,3 s)"}.get(
+            nom = lambda i, t: {"final": "el final", "sigue": f"el CTA de seguir (últimos {cta_mod.DURACION_CTA_TXT} s)"}.get(
                 i, f"el momento {i} ({t})")
             if ta == tb == "transicion":
                 if abs(sa - sb) < 1.0:

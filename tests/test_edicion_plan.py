@@ -417,3 +417,39 @@ def test_tiempos_cta():
     plan, _ = cv([com()])
     t = P.tiempos_cta(plan, ZONAS, 60.0)
     assert t["sigue"] == pytest.approx(56.7) and t["comenta"] == 31.76 and t["megusta"] == 15.0
+
+
+# ---- comenta en vídeos cortos: ventana mínima, pista, unidades y tipos permitidos ----
+TIT5 = {**ZONAS, "titulo": {"y": [442, 695], "hasta": 5.0}}
+
+
+def test_video_corto_sin_comenta_valida():
+    assert P.validar(Plan([]), PAL, TIT5, DIV, 12.0, cta=True)[1] == []
+    # sin final la ventana real mide 2,4 s, pero el contexto dice «no cabe» (calcula con final)
+    assert P.validar(Plan([]), PAL, TIT5, DIV, 14.0, cta=True)[1] == []
+
+
+def test_cabe_en_el_limite_de_la_ventana():
+    # ventana prudente (con final) = dur − 3,3 − 3,7 − 3,3 − desde
+    assert P.validar(Plan([]), PAL, ZONAS, DIV, 12.2, cta=True)[1] == []  # 1,9 s: no cabe
+    assert any("comenta" in e for e in P.validar(Plan([]), PAL, ZONAS, DIV, 12.4, cta=True)[1])  # 2,1 s
+    assert P.ventana_comenta(12.4, ZONAS) == pytest.approx((0.0, 2.1))
+
+
+def test_comenta_que_no_cabe_sugiere_quitarlo():
+    pal = [Palabra("melón", 5.0, 5.3)]
+    errs = P.validar(Plan([com(t=5.0)]), pal, ZONAS, DIV, 10.0, cta=True)[1]
+    assert any("si no cabe, quita el momento comenta" in e for e in errs)
+    errs = P.validar(Plan([com(t=58.0, palabra="fin")]), PAL, ZONAS, DIV, 60.0, cta=True)[1]
+    assert errs and not any("si no cabe" in e for e in errs)
+
+
+def test_errores_cta_en_segundos_con_coma():
+    errs = P.validar(Plan([com(t=58.0, palabra="fin")]), PAL, ZONAS, DIV, 60.0, cta=True)[1]
+    assert any("dura 3,3 s" in e for e in errs) and not any("3.3 s" in e for e in errs)
+
+
+def test_permitidos_incluye_comenta():
+    errs = P.validar(Plan([Momento("emoji", t=31.76, palabra="melón", emoji="🍉"), com()]),
+                     PAL, ZONAS, FOR, 60.0, cta=True)[1]
+    assert any("permitidos:" in e and "comenta" in e.split("permitidos:")[1] for e in errs)

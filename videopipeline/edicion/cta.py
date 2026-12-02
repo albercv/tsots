@@ -14,6 +14,8 @@ from videopipeline.edicion.sonidos import EventoSfx
 W, H = 1080, 1920
 TIPOS_CTA = ("megusta", "comenta", "sigue")
 DURACION_CTA = 3.3
+DURACION_CTA_TXT = f"{DURACION_CTA:g}".replace(".", ",")  # «3,3» en los mensajes
+MIN_VENTANA_COMENTA = 2.0  # s: con menos ventana de inicio, comenta no es obligatorio
 MAX_PREGUNTA = 45
 MIN_DUR_MEGUSTA = 20.0
 VENTANA_MEGUSTA = (0.25, 0.60)
