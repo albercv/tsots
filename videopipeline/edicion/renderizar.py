@@ -11,12 +11,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from videopipeline import edicion
-from videopipeline.edicion import (broll, callouts, componer, emojis, estilos, graficos, musica,
+from videopipeline.edicion import (broll, callouts, componer, cta, emojis, estilos, graficos, musica,
                                    rotulos, sonidos)
 from videopipeline.edicion import pantalla as ocr
 from videopipeline.edicion.componer import Overlay, Zoom
+from videopipeline.edicion.cta import BURBUJA, DURACION_CTA
+from videopipeline.edicion.cta import eventos as eventos_cta  # el parámetro `cta` de derivar tapa el módulo
 from videopipeline.edicion.estilos import Estilo
-from videopipeline.edicion.plan import DURACION, DURACION_FINAL, Momento, Plan, leer, titulo_solapa_zoom
+from videopipeline.edicion.plan import (DURACION, DURACION_FINAL, Momento, Plan, inicio_final, leer, tiempos_cta,
+                                        titulo_solapa_zoom)
 from videopipeline.edicion.sonidos import EventoSfx
 
 log = logging.getLogger(__name__)
@@ -31,11 +34,11 @@ FREQS_TAP = (650, 700, 750, 800, 850, 900)
 
 @dataclass
 class Pieza:
-    clase: str  # etiqueta | contador | emoji | transicion | vineta | senalar | lupa | broll | icono | dato
+    clase: str  # etiqueta | contador | emoji | transicion | vineta | senalar | lupa | broll | icono | dato | cta
     t: float
     dur: float
     params: dict
-    sfx: EventoSfx | None = None  # sonido propio: se descarta si la pieza se omite
+    sfx: tuple[EventoSfx, ...] = ()  # sonidos propios: se descartan juntos si la pieza se omite
 
 
 @dataclass
@@ -51,8 +54,9 @@ def _lineas(texto) -> list[str]:
 
 
 def derivar(plan: Plan, zonas: dict, estilo: Estilo, duracion: float,
-            pantalla: list | None = None, semilla: int = 0) -> Specs:
-    """`semilla` elige la primera transición: cada short empieza la rotación en otra."""
+            pantalla: list | None = None, semilla: int = 0, cta: bool = True) -> Specs:
+    """`semilla` elige la primera transición: cada short empieza la rotación en otra.
+    `cta` añade me gusta, comentar y seguir, y adelanta el final para dejar sitio a seguir."""
     piezas: list[Pieza] = []
     sfx: list[EventoSfx] = []
 
@@ -73,10 +77,10 @@ def derivar(plan: Plan, zonas: dict, estilo: Estilo, duracion: float,
             # pop/pluck piden num y tap pide freq (los sintetizadores los exigen)
             sonido(primero, t + 0.08, **{"pop": {"num": 1}, "pluck": {"num": 1},
                                           "tap": {"freq": FREQS_TAP[0]}}.get(primero, {}))
-            piezas[-1].sfx = sfx[-1]  # la pieza recién añadida
+            piezas[-1].sfx = (sfx[-1],)  # la pieza recién añadida
 
     sonido("boom", 0.05)
-    visuales = sorted((m for m in plan.momentos if m.tipo != "zoom"), key=lambda m: m.t)
+    visuales = sorted((m for m in plan.momentos if m.tipo not in ("zoom", "comenta")), key=lambda m: m.t)
     ticks = 0
     letra = semilla
     lado: dict = {}  # contador de lado por lista: cada lista empieza en L
@@ -124,11 +128,18 @@ def derivar(plan: Plan, zonas: dict, estilo: Estilo, duracion: float,
                      unidad=m.unidad):
                 sonido_nuevo("dato", t)
     if plan.final:
-        t = max(0.0, duracion - DURACION_FINAL)
+        t = max(0.0, inicio_final(duracion, cta))
         if pieza("etiqueta", t, DURACION_FINAL, lineas=_lineas(plan.final["texto"]), grande=True,
                  check=bool(plan.final.get("check"))):
             sonido("ding", t)
-    ocupado = [(p.t, p.t + p.dur) for p in piezas if p.clase in ("etiqueta", "contador", "dato", "lupa")]
+    if cta:
+        pregunta = next((m.pregunta for m in plan.momentos if m.tipo == "comenta"), None)
+        for tipo, t in tiempos_cta(plan, zonas, duracion).items():
+            t = max(0.0, t)
+            if pieza("cta", t, DURACION_CTA, tipo=tipo, texto=pregunta if tipo == "comenta" else BURBUJA[tipo]):
+                piezas[-1].sfx = eventos_cta(tipo, t)
+                sfx.extend(piezas[-1].sfx)
+    ocupado = [(p.t, p.t + p.dur) for p in piezas if p.clase in ("etiqueta", "contador", "dato", "lupa", "cta")]
     taps = 0
     for m in (m for m in visuales if m.tipo in ("emoji", "icono")):
         fin = min(m.t + DURACION[m.tipo], duracion)
@@ -209,6 +220,8 @@ def _render_nueva(p: Pieza, estilo: Estilo, fps: int, destino: Path, ctx: Render
         ctx.usados.add(clip.id)
         ctx.creditos.append({"autor": clip.autor, "url": clip.url, "buscar": q["buscar"], "t": p.t})
         return ruta
+    elif p.clase == "cta":
+        fr = cta.frames_cta(q["tipo"], q["texto"], p.dur, estilo.paleta, fps)
     elif p.clase == "icono":
         fr = graficos.frames_icono(q["icono"], p.dur, q["cx"], q["cy"], q["tam"], estilo.paleta, fps)
     else:
@@ -218,7 +231,7 @@ def _render_nueva(p: Pieza, estilo: Estilo, fps: int, destino: Path, ctx: Render
 
 def _render_pieza(p: Pieza, estilo: Estilo, fps: int, destino: Path, ctx: RenderCtx) -> Path | None:
     """`None` si la pieza se omite: los recursos nuevos nunca tumban el render."""
-    if p.clase in ("senalar", "lupa", "broll", "icono", "dato"):
+    if p.clase in ("senalar", "lupa", "broll", "icono", "dato", "cta"):
         try:
             return _render_nueva(p, estilo, fps, destino, ctx)
         except Exception as e:  # noqa: BLE001 — OCR, red, ffmpeg o clip malo: se omite
@@ -279,8 +292,8 @@ def renderizar(trabajo: Path, borrador: bool = False) -> Path:
         ruta = _render_pieza(p, estilo, fps, tmp / f"slot_{i:02d}.mov", ctx)
         if ruta is not None:
             overlays.append(Overlay(ruta, p.t, p.dur))
-        elif p.sfx is not None:
-            omitidos.append(p.sfx)
+        else:
+            omitidos.extend(p.sfx)
     specs.sfx = [e for e in specs.sfx if not any(e is o for o in omitidos)]  # sin imagen, sin sonido
     creditos = trabajo / "broll.json"
     if ctx.creditos:

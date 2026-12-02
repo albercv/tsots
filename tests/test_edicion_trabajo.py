@@ -49,6 +49,43 @@ def test_contexto_tiene_palabras_y_reglas(tmp_path, video_vertical):
     assert "## Caption\nmi caption" in preparar(t).read_text("utf-8")
 
 
+def test_preparar_seccion_publico(tmp_path, video_vertical):
+    t = _trabajo(tmp_path, video_vertical, marca="  Hablo a pymes\n")
+    txt = preparar(t).read_text("utf-8")
+    assert "## Público\nHablo a pymes\n" in txt
+    assert txt.index("## Zonas") < txt.index("## Público")
+
+
+def test_preparar_sin_marca(tmp_path, video_vertical):
+    txt = preparar(_trabajo(tmp_path, video_vertical)).read_text("utf-8")
+    assert "## Público\n- sin contexto de marca" in txt
+
+
+def test_preparar_linea_cta(tmp_path, video_vertical, monkeypatch):
+    t = _trabajo(tmp_path, video_vertical)
+    # el vídeo de prueba dura 4 s: por debajo de 20 s no hay me gusta
+    assert ("- CTA: sin me gusta (vídeo corto); comentar: no cabe en este vídeo, no lo pongas; "
+            "seguir ocupa desde el segundo 0.70") in preparar(t).read_text("utf-8")
+    monkeypatch.setattr("videopipeline.edicion.preparar._duracion", lambda _v: 60.0)
+    estilo = preparar(t).read_text("utf-8").split("## Estilo\n")[1].split("\n\n")[0]
+    assert ("- CTA: me gusta lo pone el código en un hueco libre de 3,3 s entre el segundo 15.00 "
+            "y el 36.00; comentar: entre el segundo 2.50 y el 49.70; seguir ocupa desde el segundo 56.70; "
+            "el `final`, si lo pones, acaba en el segundo 56.70") in estilo
+    # redondeo prudente: el inicio de una ventana hacia arriba, el fin hacia abajo
+    monkeypatch.setattr("videopipeline.edicion.preparar._duracion", lambda _v: 63.68)
+    estilo = preparar(t).read_text("utf-8").split("## Estilo\n")[1].split("\n\n")[0]
+    assert "entre el segundo 15.92 y el 38.20; comentar: entre el segundo 2.50 y el 53.38; " \
+           "seguir ocupa desde el segundo 60.38" in estilo
+
+
+def test_preparar_tipos_permitidos_con_comenta(tmp_path, video_vertical):
+    t = _trabajo(tmp_path, video_vertical)
+    datos = json.loads((t / "trabajo.json").read_text("utf-8"))
+    (t / "trabajo.json").write_text(json.dumps({**datos, "estilo": "formal"}), "utf-8")
+    linea = next(l for l in preparar(t).read_text("utf-8").splitlines() if l.startswith("- tipos permitidos"))
+    assert "comenta" in linea.split(", ")
+
+
 def _con_ocr(monkeypatch, llamadas=None):
     from videopipeline.edicion import pantalla
     from videopipeline.edicion.pantalla import Deteccion, Muestra
@@ -155,7 +192,7 @@ def test_hoja_de_verificacion(tmp_path, video_vertical):
         {"tipo": "etiqueta", "t": 1.0, "palabra": "x", "texto": ["A"]},
         {"tipo": "zoom", "t0": 1.0, "t1": 2.5}]}))
     with Image.open(hoja(t)) as im:
-        assert im.size == (270 * 4, 480)
+        assert im.size == (270 * 5, 480)  # 0.5, etiqueta, zoom, CTA de seguir y el último
 
 
 def _listo(tmp_path, video):

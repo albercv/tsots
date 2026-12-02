@@ -1231,6 +1231,30 @@ def test_regenerar_borra_editado_viejo(ficha_con_base):
     assert not editado.exists() and not tmp.exists()
 
 
+def _espiar_encolar(monkeypatch):
+    from videopipeline import edicion
+    llamadas = []
+    monkeypatch.setattr(edicion, "encolar", lambda *a, **kw: llamadas.append(kw) or [])
+    return llamadas
+
+
+def test_encolar_edicion_pasa_la_marca(ficha_con_base, dir_edicion, monkeypatch):
+    e = ficha_con_base
+    e.config = replace(e.config, contexto_marca="X")
+    llamadas = _espiar_encolar(monkeypatch)
+    _crear(e, shorts.OpcionesShorts(editar=True))
+    assert llamadas and all(kw["marca"] == "X" for kw in llamadas)
+
+
+def test_editar_video_pasa_la_marca(ficha_con_base, dir_edicion, monkeypatch):
+    e = ficha_con_base
+    _vertical(monkeypatch)
+    llamadas = _espiar_encolar(monkeypatch)
+    shorts.editar_video(e.ficha, replace(e.config, contexto_marca="X"),
+                        shorts.OpcionesShorts(editar=True))
+    assert [kw["marca"] for kw in llamadas] == ["X"]
+
+
 def test_encolar_que_falla_no_rompe_crear(ficha_con_base, dir_edicion, monkeypatch):
     from videopipeline import edicion
 

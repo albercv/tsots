@@ -598,6 +598,31 @@ lists both, so the next run still knows what to delete. A damaged
 - The final event adds `"shorts": {"carpeta": …, "n": …}` when any were
   made (`n > 0`).
 
+**CTAs.** Every short (or vertical video) edited with Claude gets three
+animated calls to action in the graphics band, 3.3 s each
+(`videopipeline/edicion/cta.py`: frames, sounds and `hueco_megusta`). The
+code places *like* in the first free 3.3 s gap between 25 % and 60 % of the
+duration, never before the burned title ends (none below `MIN_DUR_MEGUSTA`,
+20 s), and *follow* («Sígueme») in the last 3.3 s. Claude places *comment*:
+the `comenta` moment of `plan.json` (`t`, `palabra`, `pregunta`), required
+and unique unless it does not fit, right after the most controversial
+sentence, with a question of 45 characters at most that starts with «¿» and
+ends with «?». The rules for the question are in `lanzador/edicion/SKILL.md`.
+The three CTAs own the top zone (only `senalar` may overlap them), do not
+count for the style's density, and the validator rejects a plan that leaves
+no gap for *like*. The optional `final` card is moved earlier: it now ends
+where *follow* starts, `[dur − 3.3 − DURACION_FINAL, dur − 3.3]`.
+`comenta` is required only when its start window, counted as if there were a
+`final`, is at least `MIN_VENTANA_COMENTA` (2 s) wide; `preparar` writes that
+window, or «no cabe», in the `CTA` line of `## Estilo`.
+Re-rendering a plan validated before this change always adds the CTAs, so its
+visuals may overlap «Sígueme» or the moved `final`; only a manual re-render
+reaches this.
+`edicion.encolar(…, marca=…)` stores `config.contexto_marca` as `"marca"` in
+`trabajo.json`, and `preparar` writes it under `## Público` in
+`contexto.md` (old jobs get «- sin contexto de marca»). `verificar` adds a
+frame 1.4 s into each CTA to the contact sheet.
+
 **Testing.** `tests/test_shorts.py` replaces `chat_json`, `systemone`,
 `convertir_vertical` and `duracion_video`: no ffmpeg or model. It covers
 transcripts with no punctuation, garbage from the model, user files in
