@@ -155,7 +155,7 @@ def test_hoja_de_verificacion(tmp_path, video_vertical):
         {"tipo": "etiqueta", "t": 1.0, "palabra": "x", "texto": ["A"]},
         {"tipo": "zoom", "t0": 1.0, "t1": 2.5}]}))
     with Image.open(hoja(t)) as im:
-        assert im.size == (270 * 4, 480)
+        assert im.size == (270 * 5, 480)  # 0.5, etiqueta, zoom, CTA de seguir y el último
 
 
 def _listo(tmp_path, video):
