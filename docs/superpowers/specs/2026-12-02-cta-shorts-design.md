@@ -102,9 +102,11 @@ Cada CTA dura **3,3 s**:
   con el bucle de corrección que ya existe. `derivar` usa la misma función,
   así que lo validado siempre encuentra hueco.
 - **Shorts muy cortos:** por debajo de 20 s (`MIN_DUR_MEGUSTA`) no se pone
-  me gusta. Si entre `desde` y la cola reservada (seguir y `final`) no caben
-  los 3,3 s de comentar, `comenta` deja de ser obligatorio y el validador no
-  lo pide. Seguir va siempre. Los shorts que salen de un vídeo largo duran al
+  me gusta. `comenta` es obligatorio solo si su ventana de inicio, calculada
+  como si hubiera `final` (`plan.ventana_comenta`: de `desde` a
+  `dur − 3,3 − 3,7 − 3,3`), mide al menos 2 s (`MIN_VENTANA_COMENTA`). Si no,
+  el contexto dice «no cabe» y el validador no lo pide; si aun así lo pone,
+  el error le sugiere quitarlo. Seguir va siempre. Los shorts que salen de un vídeo largo duran al
   menos 60 s, así que esto solo afecta a «Editar con Claude» de un vídeo
   suelto.
 - Los CTA **no cuentan para la densidad máxima** del estilo.
