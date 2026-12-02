@@ -1,5 +1,6 @@
 """Hoja de contactos (verificacion.png) de salida.mp4 para que Haiku la revise."""
 import io
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -12,12 +13,15 @@ from videopipeline.edicion.componer import FFMPEG, _duracion
 ANCHO, ALTO, COLUMNAS = 270, 480, 6
 
 
-def _tiempos(plan, dur: float) -> list[float]:
+def _tiempos(plan, dur: float, zonas: dict | None = None) -> list[float]:
+    """Con `zonas`, el short lleva CTA: un fotograma de cada uno con su burbuja ya visible."""
     ts = [0.5, dur - 0.3]
     for m in plan.momentos:
         ts.append((m.t0 + m.t1) / 2 if m.tipo == "zoom" else m.t + 0.4)
     if plan.final:
-        ts.append(dur - plan_mod.DURACION_FINAL + 0.4)
+        ts.append(plan_mod.inicio_final(dur, zonas is not None) + 0.4)
+    if zonas is not None:
+        ts += [t + 1.4 for t in plan_mod.tiempos_cta(plan, zonas, dur).values()]
     return sorted(min(max(t, 0), dur - 0.05) for t in ts)
 
 
@@ -26,7 +30,8 @@ def hoja(trabajo: Path) -> Path:
     salida = trabajo / "salida.mp4"
     plan = plan_mod.leer(trabajo / "plan.validado.json")
     dur = float(_duracion(salida))
-    ts = _tiempos(plan, dur)
+    zonas = json.loads((trabajo / "trabajo.json").read_text("utf-8"))["zonas"]
+    ts = _tiempos(plan, dur, zonas)
     filas = -(-len(ts) // COLUMNAS)
     lienzo = Image.new("RGB", (ANCHO * min(len(ts), COLUMNAS), ALTO * filas))
     dib = ImageDraw.Draw(lienzo)

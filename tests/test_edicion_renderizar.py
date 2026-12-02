@@ -16,7 +16,7 @@ def M(tipo, t=0.0, **kw):
 
 
 def der(momentos, final=None, zonas=ZONAS, estilo=D, dur=20.0):
-    return derivar(Plan(momentos, final), zonas, estilo, dur)
+    return derivar(Plan(momentos, final), zonas, estilo, dur, cta=False)
 
 
 def sfx(s, tipo):
@@ -176,7 +176,7 @@ LECTURA = [pantalla.Muestra(t, (DET,)) for t in (1.0, 5.0)]
 
 
 def der2(momentos, estilo=D, pant=LECTURA, dur=20.0):
-    return derivar(Plan(momentos, None), ZONAS, estilo, dur, pant)
+    return derivar(Plan(momentos, None), ZONAS, estilo, dur, pant, cta=False)
 
 
 def test_derivar_tipos_nuevos():
@@ -317,9 +317,11 @@ def test_renderizar_omite_pieza_si_falla(tmp_path, video_vertical, clip_mp4, mon
         {"t": 1.0, "detecciones": [{"texto": "Factura", "caja": [100, 700, 300, 60], "confianza": 0.9}]}]}))
     assert renderizar(t, borrador=True).exists()
     assert intentos  # el seguimiento se intentó de verdad
-    assert not list((t / "tmp").glob("slot_*.mov")) and not (t / "broll.json").exists()
-    # sin imagen, sin sonido: solo queda el boom de inicio
-    assert [e.tipo for e in capturados] == ["boom"]
+    # solo queda el slot del CTA de seguir (pieza 2: tras broll y señalar)
+    assert [r.name for r in (t / "tmp").glob("slot_*.mov")] == ["slot_02.mov"]
+    assert not (t / "broll.json").exists()
+    # sin imagen, sin sonido: solo quedan el boom de inicio y los del CTA de seguir
+    assert [e.tipo for e in capturados] == ["boom", *(e.tipo for e in rmod.cta.eventos("sigue", 0.7))]
 
 
 def _crop(salida, seg, tmp_path, nombre):
@@ -362,3 +364,59 @@ def test_transiciones_empiezan_segun_la_semilla():
     primeras = {[p.params["tipo"] for p in derivar(Plan(ms, None), ZONAS, D, 30.0, semilla=s).piezas][0]
                 for s in range(len(D.transiciones))}
     assert primeras == set(D.transiciones)  # no siempre A, B, C
+
+
+# ---- CTA: me gusta, comentar y seguir ----
+def test_derivar_tres_cta():
+    s = derivar(Plan([M("comenta", 9.0, pregunta="¿Sí o no?")]), ZONAS, D, 30.0)
+    cta_ = {p.params["tipo"]: p for p in s.piezas if p.clase == "cta"}
+    assert set(cta_) == {"megusta", "comenta", "sigue"}
+    assert cta_["sigue"].t == pytest.approx(26.7) and cta_["comenta"].params["texto"] == "¿Sí o no?"
+    assert cta_["megusta"].params["texto"] == "¡Gracias!" and len(cta_["sigue"].sfx) == 4
+    assert all(any(e is x for x in s.sfx) for p in cta_.values() for e in p.sfx)
+
+
+def test_plan_antiguo_sin_comenta():
+    s = derivar(Plan([]), ZONAS, D, 30.0)
+    assert {p.params["tipo"] for p in s.piezas if p.clase == "cta"} == {"megusta", "sigue"}
+
+
+def test_final_adelantado_con_cta():
+    s = derivar(Plan([], {"texto": ["FIN"], "check": False}), ZONAS, D, 30.0)
+    fin = next(p for p in s.piezas if p.clase == "etiqueta")
+    assert fin.t + fin.dur == pytest.approx(26.7)
+
+
+def test_emoji_lateral_con_cta():
+    s = derivar(Plan([M("emoji", 27.0, emoji="🍉")]), ZONAS, D, 30.0)
+    e = next(p for p in s.piezas if p.clase == "emoji")
+    assert (e.params["cx"], e.params["tam"]) == (950, 170)
+
+
+def test_cta_omitido_quita_sus_sonidos(tmp_path, monkeypatch):
+    monkeypatch.setattr(rmod.cta, "frames_cta", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("emoji")))
+    p = rmod.Pieza("cta", 1.0, 3.3, {"tipo": "megusta", "texto": "¡Gracias!"})
+    ctx = rmod.RenderCtx(tmp_path / "v.mp4", ZONAS, tmp_path / "b", set(), [], None)
+    assert rmod._render_pieza(p, D, 10, tmp_path / "s.mov", ctx) is None
+
+
+def test_renderizar_descarta_sonidos_de_cta_omitido(tmp_path, video_vertical, monkeypatch):
+    monkeypatch.setattr(rmod.cta, "frames_cta", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("emoji")))
+    capturados = []
+    pista = rmod.sonidos.pista
+    monkeypatch.setattr(rmod.sonidos, "pista", lambda ev, *a, **k: (capturados.extend(ev), pista(ev, *a, **k))[1])
+    assert renderizar(_trabajo(tmp_path, video_vertical, []), borrador=True).exists()
+    assert [e.tipo for e in capturados] == ["boom"]
+
+
+def test_verificar_incluye_los_cta():
+    from videopipeline.edicion import verificar
+    plan = Plan([M("comenta", 9.0, pregunta="¿Sí o no?")])
+    ts = verificar._tiempos(plan, 30.0, ZONAS)
+    assert any(abs(t - 10.4) < 1e-6 for t in ts) and any(abs(t - 28.1) < 1e-6 for t in ts)
+
+
+def test_verificar_final_adelantado():
+    from videopipeline.edicion import verificar
+    ts = verificar._tiempos(Plan([], {"texto": ["FIN"]}), 30.0, ZONAS)
+    assert any(abs(t - (30.0 - 3.3 - DURACION_FINAL + 0.4)) < 1e-6 for t in ts)

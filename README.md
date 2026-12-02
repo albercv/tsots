@@ -114,7 +114,9 @@ SIN_DOCK=1 ./instalar.command     # without the Dock icon
    - **SEO caption**: writes `name_limpio.md` with a title, caption and
      the 5 hashtags that best describe what is said in the video. **Brand…** stores a text
      about who you are, your tone and your call to action so the copy
-     sounds like you. **Model** lists the Ollama models installed on your
+     sounds like you. Hashtags never come from it, only from what is said in
+     the video: fixed hashtags in the brand text are left out unless the
+     video mentions them. **Model** lists the Ollama models installed on your
      Mac; the ones that do not fit in memory appear disabled and the
      tooltip says why. The caption is written in the subtitle language.
    - **Blog** and **LinkedIn** (two independent checkboxes in the SEO
@@ -406,6 +408,9 @@ sounds, in the style you choose. The untouched original stays where it is.
   be done ("no funciona", "no se puede"); a plain negation does not get it
   (otherwise the plan is rejected). Each short starts the transition
   rotation (and its whooshes) at a different one.
+- **Calls to action:** every edited short carries three animated calls to
+  action: like, comment (with a question about the most controversial
+  moment) and Follow.
 - **Explanatory visuals:** besides labels and counters, Claude can point at
   text that already shows on screen (a circle, arrow or underline), blow up a
   small piece of text in a magnifier card, cover or sit beside the footage

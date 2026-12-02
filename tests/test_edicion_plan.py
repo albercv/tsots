@@ -15,7 +15,7 @@ FOR = estilos.cargar("formal")
 
 
 def val(momentos, final=None, estilo=DIV, zonas=ZONAS, dur=60.0):
-    return P.validar(Plan(momentos, final), PAL, zonas, estilo, dur)
+    return P.validar(Plan(momentos, final), PAL, zonas, estilo, dur, cta=False)
 
 
 def et(t, texto=("HOLA",), palabra="hola"):
@@ -135,13 +135,14 @@ def test_guardar_leer(tmp_path):
 def _trabajo(tmp_path, momentos):
     subprocess.run(["/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=black:s=64x64:d=60:r=1",
                     str(tmp_path / "video.mp4")], check=True, capture_output=True)
-    (tmp_path / "palabras.json").write_text(json.dumps([{"texto": "melón", "inicio": 31.76, "fin": 32.1}]))
+    (tmp_path / "palabras.json").write_text(json.dumps([{"texto": "melón", "inicio": 31.76, "fin": 32.1},
+                                                         {"texto": "llama", "inicio": 53.36, "fin": 53.7}]))
     (tmp_path / "trabajo.json").write_text(json.dumps({"estilo": "divertido", "zonas": ZONAS}))
     (tmp_path / "plan.json").write_text(json.dumps({"momentos": momentos}))
 
 
 def test_cli(tmp_path, capsys):
-    _trabajo(tmp_path, [{"tipo": "golpe", "t": 31.5, "palabra": "melón"}])
+    _trabajo(tmp_path, [{"tipo": "comenta", "t": 31.76, "palabra": "melón", "pregunta": "¿Melón o sandía?"}])
     assert validar_plan.main([str(tmp_path)]) == 0
     assert capsys.readouterr().out.strip() == "OK"
     assert json.loads((tmp_path / "plan.validado.json").read_text())["momentos"][0]["t"] == 31.76
@@ -172,7 +173,7 @@ PANT = [Muestra(t / 2, (Deteccion("Revisión", (100, 800, 400, 80), 0.98),)) for
 
 
 def val2(momentos, pantalla=PANT, broll=True, estilo=DIV, zonas=ZONAS, dur=60.0, final=None):
-    return P.validar(Plan(momentos, final), PAL2, zonas, estilo, dur, pantalla, broll)
+    return P.validar(Plan(momentos, final), PAL2, zonas, estilo, dur, pantalla, broll, cta=False)
 
 
 def sen(t=31.76, tipo="senalar", **kw):
@@ -292,7 +293,8 @@ def test_sugerencia_variedad():
 
 
 def test_cli_sugerencia(tmp_path, capsys):
-    _trabajo(tmp_path, [{"tipo": "etiqueta", "t": 31.76, "palabra": "melón", "texto": ["REVISIÓN"]}])
+    _trabajo(tmp_path, [{"tipo": "etiqueta", "t": 31.76, "palabra": "melón", "texto": ["REVISIÓN"]},
+                        {"tipo": "comenta", "t": 53.36, "palabra": "llama", "pregunta": "¿Melón o sandía?"}])
     (tmp_path / "pantalla.json").write_text(json.dumps({"version": 1, "muestras": [
         {"t": 31.5, "detecciones": [{"texto": "Revisión", "caja": [0, 0, 10, 10], "confianza": 0.9}]}]}))
     assert validar_plan.main([str(tmp_path)]) == 0
@@ -350,7 +352,104 @@ def test_error_solo_si_se_habla_de_un_error():
            Palabra("puede.", 20.5, 20.8)]
 
     def v(t):
-        return P.validar(Plan([Momento("error", t=t, palabra="no")]), pal, ZONAS, DIV, 60.0)[1]
+        return P.validar(Plan([Momento("error", t=t, palabra="no")]), pal, ZONAS, DIV, 60.0, cta=False)[1]
     errs = v(10.0)  # una negación sin más no lleva cruz
     assert len(errs) == 1 and "error" in errs[0] and "novedad" in errs[0]
     assert v(20.3) == []
+
+
+# ---- CTA: comenta, reservas de me gusta y seguir, final adelantado ----
+def cv(momentos, final=None, dur=60.0, zonas=ZONAS):
+    return P.validar(Plan(momentos, final), PAL, zonas, DIV, dur, cta=True)
+
+
+def com(t=31.76, pregunta="¿Melón o sandía?", palabra="melón"):
+    return Momento("comenta", t=t, palabra=palabra, pregunta=pregunta)
+
+
+def test_comenta_valido_en_todos_los_estilos():
+    assert cv([com()])[1] == []
+    assert P.validar(Plan([com()]), PAL, ZONAS, FOR, 60.0, cta=True)[1] == []
+
+
+def test_falta_comenta_o_hay_dos():
+    assert any("comenta" in e for e in cv([])[1])
+    assert any("comenta" in e for e in cv([com(), com()])[1])
+
+
+@pytest.mark.parametrize("pregunta", ["Melón o sandía?", "¿Melón o sandía", "¿" + "a" * 45 + "?", "¿Melón 🍉?", None])
+def test_pregunta_mala(pregunta):
+    assert cv([com(pregunta=pregunta)])[1]
+
+
+def test_comenta_no_comparte_con_emoji_lateral():
+    assert cv([com(), Momento("emoji", t=31.76, palabra="melón", emoji="🍉")])[1]
+
+
+def test_nada_visual_en_la_cola_de_seguir():
+    assert cv([com(), Momento("emoji", t=58.0, palabra="fin", emoji="🍉")])[1]
+
+
+def test_final_adelantado_por_seguir():
+    assert P.inicio_final(60.0) == pytest.approx(60.0 - 3.7 - 3.3)
+    assert P.inicio_final(60.0, False) == pytest.approx(56.3)
+    assert cv([com(), Momento("emoji", t=53.36, palabra="llama", emoji="🍉")], final={"texto": ["FIN"], "check": False})[1]
+
+
+def test_sin_hueco_para_me_gusta():
+    # 60 s, ventana 15-36 s: nueve etiquetas válidas que la cubren entera (huecos de 0,3 s entre ellas)
+    pal = PAL + [Palabra("uno", 15.0, 15.3), Palabra("dos", 17.5, 17.8), Palabra("tres", 20.0, 20.3),
+                 Palabra("cuatro", 22.5, 22.8), Palabra("cinco", 25.0, 25.3), Palabra("seis", 27.5, 27.8),
+                 Palabra("siete", 30.0, 30.3), Palabra("ocho", 33.0, 33.3), Palabra("nueve", 35.5, 35.8)]
+    ms = [et(t, palabra=w) for t, w in ((15.0, "uno"), (17.5, "dos"), (20.0, "tres"), (22.5, "cuatro"),
+                                          (25.0, "cinco"), (27.5, "seis"), (30.0, "siete"), (33.0, "ocho"),
+                                          (35.5, "nueve"))]
+    errs = P.validar(Plan(ms + [com(t=53.36, palabra="llama")]), sorted(pal, key=lambda p: p.inicio),
+                     ZONAS, DIV, 60.0, cta=True)[1]
+    assert any("me gusta" in e for e in errs)
+
+
+def test_comenta_opcional_si_no_cabe():
+    assert P.validar(Plan([]), PAL, {**ZONAS, "titulo": {"y": [442, 695], "hasta": 5.0}}, DIV, 10.0, cta=True)[1] == []
+
+
+def test_tiempos_cta():
+    plan, _ = cv([com()])
+    t = P.tiempos_cta(plan, ZONAS, 60.0)
+    assert t["sigue"] == pytest.approx(56.7) and t["comenta"] == 31.76 and t["megusta"] == 15.0
+
+
+# ---- comenta en vídeos cortos: ventana mínima, pista, unidades y tipos permitidos ----
+TIT5 = {**ZONAS, "titulo": {"y": [442, 695], "hasta": 5.0}}
+
+
+def test_video_corto_sin_comenta_valida():
+    assert P.validar(Plan([]), PAL, TIT5, DIV, 12.0, cta=True)[1] == []
+    # sin final la ventana real mide 2,4 s, pero el contexto dice «no cabe» (calcula con final)
+    assert P.validar(Plan([]), PAL, TIT5, DIV, 14.0, cta=True)[1] == []
+
+
+def test_cabe_en_el_limite_de_la_ventana():
+    # ventana prudente (con final) = dur − 3,3 − 3,7 − 3,3 − desde
+    assert P.validar(Plan([]), PAL, ZONAS, DIV, 12.2, cta=True)[1] == []  # 1,9 s: no cabe
+    assert any("comenta" in e for e in P.validar(Plan([]), PAL, ZONAS, DIV, 12.4, cta=True)[1])  # 2,1 s
+    assert P.ventana_comenta(12.4, ZONAS) == pytest.approx((0.0, 2.1))
+
+
+def test_comenta_que_no_cabe_sugiere_quitarlo():
+    pal = [Palabra("melón", 5.0, 5.3)]
+    errs = P.validar(Plan([com(t=5.0)]), pal, ZONAS, DIV, 10.0, cta=True)[1]
+    assert any("si no cabe, quita el momento comenta" in e for e in errs)
+    errs = P.validar(Plan([com(t=58.0, palabra="fin")]), PAL, ZONAS, DIV, 60.0, cta=True)[1]
+    assert errs and not any("si no cabe" in e for e in errs)
+
+
+def test_errores_cta_en_segundos_con_coma():
+    errs = P.validar(Plan([com(t=58.0, palabra="fin")]), PAL, ZONAS, DIV, 60.0, cta=True)[1]
+    assert any("dura 3,3 s" in e for e in errs) and not any("3.3 s" in e for e in errs)
+
+
+def test_permitidos_incluye_comenta():
+    errs = P.validar(Plan([Momento("emoji", t=31.76, palabra="melón", emoji="🍉"), com()]),
+                     PAL, ZONAS, FOR, 60.0, cta=True)[1]
+    assert any("permitidos:" in e and "comenta" in e.split("permitidos:")[1] for e in errs)

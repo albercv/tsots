@@ -118,7 +118,9 @@ SIN_DOCK=1 ./instalar.command     # sin icono en el Dock
    - **Caption SEO**: genera `nombre_limpio.md` con título, caption y
      los 5 hashtags que mejor describen lo que se dice en el vídeo. **Marca…** guarda un
      texto con quién eres, tu tono y tu llamada a la acción para que el
-     texto suene a ti. **Modelo** lista los modelos de Ollama instalados en
+     texto suene a ti. Los hashtags no salen de ahí, solo de lo que se dice
+     en el vídeo: aunque la marca pida hashtags fijos, no se ponen si el
+     vídeo no los menciona. **Modelo** lista los modelos de Ollama instalados en
      tu Mac; los que no caben en memoria aparecen deshabilitados y el
      tooltip dice por qué.
    - **Blog** y **LinkedIn** (dos casillas en la sección Caption SEO, una
@@ -403,6 +405,9 @@ sonidos, en el estilo que elijas. El original queda intacto donde estaba.
   («no funciona», «no se puede»); una negación normal no la lleva (si no, el
   plan se rechaza). Cada short empieza la rotación de transiciones (y sus
   whooshes) en una distinta.
+- **Llamadas a la acción:** cada short editado lleva tres llamadas a la
+  acción animadas: me gusta, comentar (con una pregunta sobre el momento más
+  polémico) y Sígueme.
 - **Recursos explicativos:** además de rótulos y contadores, Claude puede
   señalar un texto que ya sale en pantalla (círculo, flecha o subrayado),
   ampliar un texto pequeño en una tarjeta con lupa, tapar la imagen o ponerse

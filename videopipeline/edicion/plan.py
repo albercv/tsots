@@ -9,21 +9,23 @@ import re
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
-from videopipeline.edicion import broll, callouts, emojis, graficos, numeros, pantalla as pant, rotulos
+from videopipeline.edicion import broll, callouts, cta as cta_mod, emojis, graficos, numeros, pantalla as pant, rotulos
 from videopipeline.edicion.estilos import Estilo
 from videopipeline.edicion.texto import normalizar
 from videopipeline.subtitles import Palabra
 
 TIPOS = ("etiqueta", "titulo", "contador", "emoji", "golpe", "error", "transicion", "zoom",
-         "senalar", "lupa", "broll", "icono", "dato")
+         "senalar", "lupa", "broll", "icono", "dato", "comenta")
 # Duración por defecto (s) de cada tipo; el renderizador (Task 6) usa las mismas.
 DURACION = {"etiqueta": 2.2, "titulo": 3.0, "contador": 2.4, "emoji": 1.4,
             "golpe": 1.4, "error": 0.8, "transicion": 0.5,
-            "senalar": 2.0, "lupa": 2.6, "broll": broll.DURACION, "icono": 1.6, "dato": 2.4}
+            "senalar": 2.0, "lupa": 2.6, "broll": broll.DURACION, "icono": 1.6, "dato": 2.4,
+            "comenta": cta_mod.DURACION_CTA}
 DURACION_FINAL = 3.7
 TOLERANCIA_PALABRA = 0.4
 MAX_CONTADOR = 22
-_VISUALES = ("etiqueta", "titulo", "contador", "emoji", "error", "final", "icono", "senalar", "lupa", "dato")
+_VISUALES = ("etiqueta", "titulo", "contador", "emoji", "error", "final", "icono", "senalar", "lupa", "dato",
+             "comenta")
 FORMAS = ("circulo", "flecha", "subrayado")
 _BUSCAR = re.compile(r"^[A-Za-z][A-Za-z' -]*$")
 # Lo que pide la cruz roja: «es un error», «está mal», «no se puede», «no funciona».
@@ -53,6 +55,7 @@ class Momento:
     icono: str | None = None
     valor: float | None = None
     unidad: str | None = None
+    pregunta: str | None = None
 
 
 @dataclass
@@ -91,7 +94,7 @@ def leer(ruta: Path) -> Plan:
         for k in ("lista", "num"):
             if k in m and m[k] is not None and (not isinstance(m[k], int) or isinstance(m[k], bool)):
                 raise ValueError(f"Momento {i}: '{k}' debe ser un entero")
-        for k in ("palabra", "emoji", "pantalla", "forma", "buscar", "icono", "unidad"):
+        for k in ("palabra", "emoji", "pantalla", "forma", "buscar", "icono", "unidad", "pregunta"):
             if k in m and m[k] is not None and not isinstance(m[k], str):
                 raise ValueError(f"Momento {i}: '{k}' debe ser un texto")
         tx = m.get("texto")
@@ -197,9 +200,53 @@ def titulo_solapa_zoom(zonas: dict) -> bool:
                 and zonas["titulo"]["y"][1] > zonas["franja_zoom"][0])
 
 
+def inicio_final(dur: float, cta_: bool = True) -> float:
+    """El final acaba donde empieza el CTA de seguir (o al acabar el vídeo si no hay CTA)."""
+    return dur - DURACION_FINAL - (cta_mod.DURACION_CTA if cta_ else 0.0)
+
+
+def ventana_comenta(dur: float, zonas: dict) -> tuple[float, float]:
+    """Dónde puede empezar comenta, contando por prudencia con un `final` aunque no lo haya."""
+    return _desde(zonas), inicio_final(dur) - cta_mod.DURACION_CTA
+
+
+def ocupados_superiores(momentos: list[Momento], final: dict | None, dur: float,
+                        cta_: bool = True) -> list[tuple[float, float]]:
+    """Intervalos de la zona superior: lo que el me gusta no puede pisar (los zooms no cuentan)."""
+    occ = [(m.t, m.t + DURACION[m.tipo]) for m in momentos
+           if (m.tipo in _VISUALES and m.tipo != "senalar") or m.tipo == "broll"]
+    if final is not None:
+        occ.append((max(0.0, inicio_final(dur, cta_)), inicio_final(dur, cta_) + DURACION_FINAL))
+    if cta_:
+        occ.append((dur - cta_mod.DURACION_CTA, dur))
+    return occ
+
+
+def _desde(zonas: dict) -> float:
+    return (zonas.get("titulo") or {}).get("hasta") or 0.0
+
+
+def tiempos_cta(plan: Plan, zonas: dict, dur: float) -> dict[str, float]:
+    """Inicio de cada CTA; sin me gusta si el vídeo es corto o no hay hueco."""
+    t = {"sigue": dur - cta_mod.DURACION_CTA}
+    t.update({"comenta": m.t for m in plan.momentos if m.tipo == "comenta"})
+    mg = cta_mod.hueco_megusta(ocupados_superiores(plan.momentos, plan.final, dur), dur, _desde(zonas))
+    if mg is not None:
+        t["megusta"] = mg
+    return t
+
+
+def _revisar_pregunta(p, etq) -> list[str]:
+    if (not isinstance(p, str) or not p.startswith("¿") or not p.endswith("?")
+            or len(p) > cta_mod.MAX_PREGUNTA or not rotulos.glifos_validos(p, False)):
+        return [f"{etq}: 'pregunta' debe empezar por «¿», acabar en «?», tener como mucho "
+                f"{cta_mod.MAX_PREGUNTA} caracteres y sin emojis ni caracteres raros, p. ej. \"¿Tú qué opinas?\""]
+    return []
+
+
 def validar(plan: Plan, palabras: list[Palabra], zonas: dict, estilo: Estilo,
             duracion: float, pantalla: list | None = None,
-            broll_disponible: bool = False) -> tuple[Plan, list[str]]:
+            broll_disponible: bool = False, cta: bool = True) -> tuple[Plan, list[str]]:
     errs: list[str] = []
     numeros_ = numeros.numeros_dichos(palabras)
     ventanas = []  # rangos donde la imagen se mueve por un zoom
@@ -210,13 +257,18 @@ def validar(plan: Plan, palabras: list[Palabra], zonas: dict, estilo: Estilo,
     nuevos: list[Momento] = []
     busca = [(normalizar(p.texto), p) for p in palabras]
     hasta = (zonas.get("titulo") or {}).get("hasta")
+    # cola reservada al final del vídeo: CTA de seguir y, si lo hay, el rótulo final
+    cola = (cta_mod.DURACION_CTA if cta else 0.0) + (DURACION_FINAL if plan.final is not None else 0.0)
+    a_com, b_com = ventana_comenta(duracion, zonas)
+    cabe = b_com - a_com >= cta_mod.MIN_VENTANA_COMENTA
+    permitidos = ", ".join(sorted({*estilo.tipos, "comenta"}))
     for i, m in enumerate(plan.momentos):
         etq = f"Momento {i} ({m.tipo})"
         m = replace(m)
         nuevos.append(m)
-        if m.tipo not in estilo.tipos:
+        if m.tipo not in estilo.tipos and m.tipo != "comenta":
             errs.append(f"{etq}: el estilo '{estilo.id}' no permite el tipo '{m.tipo}'; "
-                        f"permitidos: {', '.join(sorted(estilo.tipos))}")
+                        f"permitidos: {permitidos}")
             continue
         if m.tipo == "zoom":
             if m.t0 is None or m.t1 is None:
@@ -296,17 +348,35 @@ def validar(plan: Plan, palabras: list[Palabra], zonas: dict, estilo: Estilo,
                             f"{', '.join(graficos.parecidos(m.icono or '')) or 'ninguno'}")
         elif m.tipo == "dato":
             errs += _revisar_dato(m, etq, numeros_)
+        elif m.tipo == "comenta":
+            errs += _revisar_pregunta(m.pregunta, etq)
+            if m.t + cta_mod.DURACION_CTA > duracion - cola + 1e-9:
+                errs.append(f"{etq}: el CTA de comentar dura {cta_mod.DURACION_CTA_TXT} s y debe acabar antes de "
+                            f"{duracion - cola:g} s (los últimos " + f"{cola:g}".replace(".", ",")
+                            + " s son para el final y el CTA de seguir)"
+                            + ("; si no cabe, quita el momento comenta" if not cabe else ""))
 
     max_broll = math.ceil(duracion / 15)
     n_broll = sum(1 for m in plan.momentos if m.tipo == "broll")
     if n_broll > max_broll:
         errs.append(f"Hay {n_broll} B-roll; en {duracion:g} s se permiten como máximo {max_broll}. Quita {n_broll - max_broll}")
 
-    n_dens = sum(1 for m in plan.momentos if m.tipo != "zoom")
+    n_dens = sum(1 for m in plan.momentos if m.tipo not in ("zoom", "comenta"))
     maximo = math.ceil(estilo.densidad_max * duracion)
     if n_dens > maximo:
         errs.append(f"Hay {n_dens} momentos (sin contar zoom); el estilo '{estilo.id}' permite como máximo "
                     f"{maximo} en {duracion:g} s. Quita {n_dens - maximo}")
+
+    if cta:
+        n_com = sum(1 for m in plan.momentos if m.tipo == "comenta")
+        if n_com > 1 or (n_com == 0 and cabe):
+            errs.append(f"Hay {n_com} momentos 'comenta'; debe haber exactamente uno, al acabar la frase "
+                        "más polémica, con una 'pregunta' para los comentarios")
+        if duracion >= cta_mod.MIN_DUR_MEGUSTA and cta_mod.hueco_megusta(
+                ocupados_superiores(nuevos, plan.final, duracion), duracion, _desde(zonas)) is None:
+            a, b = max(_desde(zonas), cta_mod.VENTANA_MEGUSTA[0] * duracion), cta_mod.VENTANA_MEGUSTA[1] * duracion
+            errs.append(f"No queda un hueco de {cta_mod.DURACION_CTA_TXT} s libre en la zona superior entre el segundo {a:g} y el {b:g} "
+                        "para el CTA de me gusta; quita o mueve un momento de ese tramo")
 
     if plan.final is not None:
         etq = "Final"
@@ -316,13 +386,17 @@ def validar(plan: Plan, palabras: list[Palabra], zonas: dict, estilo: Estilo,
     def ok(m): return m.tipo != "zoom" and 0 <= m.t <= duracion
     items = [(i, m.tipo, m.t, m.t + DURACION[m.tipo], m) for i, m in enumerate(nuevos) if m.tipo in DURACION and ok(m)]
     if plan.final is not None:
-        items.append(("final", "final", max(0.0, duracion - DURACION_FINAL), duracion, None))
+        ini = inicio_final(duracion, cta)
+        items.append(("final", "final", max(0.0, ini), ini + DURACION_FINAL, None))
+    if cta:  # el CTA de seguir choca con lo visual igual que comenta
+        items.append(("sigue", "comenta", duracion - cta_mod.DURACION_CTA, duracion, None))
     for a in range(len(items)):
         for b in range(a + 1, len(items)):
             ia, ta, sa, ea, ma = items[a]
             ib, tb, sb, eb, mb = items[b]
             sol = min(ea, eb) - max(sa, sb)
-            nom = lambda i, t: "el final" if i == "final" else f"el momento {i} ({t})"
+            nom = lambda i, t: {"final": "el final", "sigue": f"el CTA de seguir (últimos {cta_mod.DURACION_CTA_TXT} s)"}.get(
+                i, f"el momento {i} ({t})")
             if ta == tb == "transicion":
                 if abs(sa - sb) < 1.0:
                     errs.append(f"Momentos {ia} y {ib}: dos transiciones a menos de 1 s; sepáralas")
