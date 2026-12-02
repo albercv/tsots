@@ -57,7 +57,9 @@ _SYSTEM_ES = (
     "las palabras_clave y del caption. El primero, el tema principal; luego el "
     "nicho y los subtemas. En minúsculas, sin espacios, sin tildes, empezando "
     "por #. Prohibidos los de relleno que no describen el contenido (#viral, "
-    "#fyp, #parati, #foryou, #reels, #trending, #explore).\n"
+    "#fyp, #parati, #foryou, #reels, #trending, #explore). Solo sobre los "
+    "temas de la transcripción: ni nombres de marca, canal o empresa ni "
+    "hashtags fijos, aunque el contexto de marca los pida.\n"
     "No inventes datos que no estén en la transcripción. Responde solo JSON."
 )
 
@@ -84,7 +86,9 @@ _SYSTEM_EN = (
     "them from palabras_clave and the caption. First the main topic, then the "
     "niche and subtopics. Lowercase, no spaces, no accents, starting with #. "
     "Filler tags that don't describe the content are forbidden (#viral, #fyp, "
-    "#parati, #foryou, #reels, #trending, #explore).\n"
+    "#parati, #foryou, #reels, #trending, #explore). Only about the topics of "
+    "the transcript: no brand, channel or company names and no fixed "
+    "hashtags, even if the brand context asks for them.\n"
     "Do not invent data that isn't in the transcript. Respond only with JSON."
 )
 
@@ -140,13 +144,15 @@ def construir_mensajes(transcripcion: str, contexto_marca: str,
     if contexto_marca.strip():
         if ingles:
             system += (
-                "\n\nBrand context (respect it in tone, name and call to "
-                f"action):\n{contexto_marca.strip()}"
+                "\n\nBrand context (respect it in the tone, name and call to "
+                "action of the caption; it does not decide the hashtags):\n"
+                f"{contexto_marca.strip()}"
             )
         else:
             system += (
                 "\n\nContexto de marca (respétalo en tono, nombre y llamada a la "
-                f"acción):\n{contexto_marca.strip()}"
+                "acción del caption; no decide los hashtags):\n"
+                f"{contexto_marca.strip()}"
             )
     if terminos:
         lista = ", ".join(terminos)
@@ -187,8 +193,23 @@ def _normalizar_hashtag(texto: str) -> str:
     return f"#{limpio}" if limpio else ""
 
 
-def _elegir_hashtags(propuestos: list, palabras_clave: list[str]) -> list[str]:
-    """Los `NUM_HASHTAGS` más relevantes, sin relleno ni repetidos.
+def _compacto(texto: str) -> str:
+    return re.sub(r"[^\w]", "", _sin_tildes(texto).lower())
+
+
+def es_de_la_marca(termino: str, contexto_marca: str, transcripcion: str) -> bool:
+    """Sale en el contexto de marca y no en el vídeo: no describe el vídeo."""
+    # shortcut: compara sin espacios por subcadena; un término corto («ia») pasa
+    # casi siempre y uno que el vídeo dice con otras palabras se pierde.
+    palabra = _compacto(termino)
+    return (bool(palabra) and palabra in _compacto(contexto_marca)
+            and palabra not in _compacto(transcripcion))
+
+
+def _elegir_hashtags(propuestos: list, palabras_clave: list[str],
+                     contexto_marca: str = "", transcripcion: str = "") -> list[str]:
+    """Los `NUM_HASHTAGS` más relevantes, sin relleno, repetidos ni los de la
+    marca que el vídeo no menciona.
 
     Si el modelo propone menos de los necesarios tras filtrar, se completan
     con las palabras clave convertidas en hashtag.
@@ -196,14 +217,15 @@ def _elegir_hashtags(propuestos: list, palabras_clave: list[str]) -> list[str]:
     elegidos: list[str] = []
     for candidato in [*map(str, propuestos), *palabras_clave]:
         h = _normalizar_hashtag(candidato)
-        if h and h not in elegidos and h not in HASHTAGS_GENERICOS:
+        if (h and h not in elegidos and h not in HASHTAGS_GENERICOS
+                and not es_de_la_marca(h, contexto_marca, transcripcion)):
             elegidos.append(h)
         if len(elegidos) == NUM_HASHTAGS:
             break
     return elegidos
 
 
-def _validar(datos: dict) -> Caption:
+def _validar(datos: dict, contexto_marca: str = "", transcripcion: str = "") -> Caption:
     # Sin `post_x` el caption vale igual: X usa entonces el título.
     faltan = [c for c in ESQUEMA["required"] if c not in datos and c != "post_x"]
     tipos_mal = (
@@ -219,12 +241,14 @@ def _validar(datos: dict) -> Caption:
             detalle=json.dumps(datos, ensure_ascii=False)[:2000],
         )
     palabras_clave = [
-        " ".join(str(p).split()) for p in datos["palabras_clave"] if str(p).strip()
+        " ".join(str(p).split()) for p in datos["palabras_clave"]
+        if str(p).strip() and not es_de_la_marca(str(p), contexto_marca, transcripcion)
     ]
     return Caption(
         titulo=" ".join(datos["titulo"].split())[:MAX_TITULO],
         caption=datos["caption"].strip(),
-        hashtags=_elegir_hashtags(datos["hashtags"], palabras_clave),
+        hashtags=_elegir_hashtags(datos["hashtags"], palabras_clave,
+                                  contexto_marca, transcripcion),
         palabras_clave=palabras_clave,
         post_x=_limpiar_post_x(datos.get("post_x")),
     )
@@ -254,7 +278,8 @@ def generar(
         modelo, construir_mensajes(transcripcion, contexto_marca, idioma, terminos),
         ESQUEMA
     )
-    return _validar(datos)
+    # Los términos del glosario cuentan como marca: sin el vídeo, no son hashtags.
+    return _validar(datos, "\n".join([contexto_marca, *terminos]), transcripcion)
 
 
 def escribir_md(caption: Caption, ruta: Path) -> None:

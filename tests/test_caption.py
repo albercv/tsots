@@ -289,3 +289,57 @@ def test_md_antiguo_sin_post_x_se_lee_igual(tmp_path):
                     "## Palabras clave\n- ia\n", encoding="utf-8")
     c = cap.leer_md(ruta)
     assert (c.caption, c.palabras_clave, c.post_x) == ("Cuerpo\n## X", ["ia"], "")
+
+
+# --- hashtags: solo del vídeo, nunca los fijos de la marca --------------------
+
+MARCA_CON_FIJOS = ("Soy Alberto, consultor de IA para pymes (Evolve2Digital). "
+                   "Hashtags fijos: #evolve2digital #iaparapymes #automatizacion")
+
+
+def test_quita_hashtags_de_la_marca_que_el_video_no_menciona():
+    r = _respuesta_ok()
+    r["hashtags"] = ["#evolve2digital", "#podcast", "#iaparapymes", "#emprender",
+                     "#automatizacion"]
+    r["palabras_clave"] = ["Evolve2Digital", "entrevista", "inversión"]
+    c = cap.generar("Hoy en el podcast hablamos de emprender e inversión.",
+                    MARCA_CON_FIJOS, "m", cliente=lambda *a: r)
+    assert c.hashtags == ["#podcast", "#emprender", "#entrevista", "#inversion"]
+    # Las palabras clave (etiquetas de YouTube y del blog) siguen la misma regla.
+    assert c.palabras_clave == ["entrevista", "inversión"]
+
+
+def test_hashtag_de_la_marca_que_el_video_si_dice_se_queda():
+    r = _respuesta_ok()
+    r["hashtags"] = ["#iaparapymes", "#automatizacion", "#evolve2digital",
+                     "#facturas", "#ia"]
+    c = cap.generar("En Evolve2Digital ayudamos con IA para pymes: automatización "
+                    "de facturas.", MARCA_CON_FIJOS, "m", cliente=lambda *a: r)
+    assert c.hashtags == ["#iaparapymes", "#automatizacion", "#evolve2digital",
+                          "#facturas", "#ia"]
+
+
+def test_sin_marca_no_se_quita_nada():
+    r = _respuesta_ok()
+    c = cap.generar("otra cosa", "", "m", cliente=lambda *a: r)
+    assert c.hashtags == r["hashtags"]
+
+
+@pytest.mark.parametrize("idioma, instruccion, cabecera", [
+    ("es", "aunque el contexto de marca los pida", "Contexto de marca"),
+    ("en", "even if the brand context asks for them", "Brand context"),
+])
+def test_prompt_hashtags_solo_del_video_y_conserva_la_marca(idioma, instruccion, cabecera):
+    system = cap.construir_mensajes("t", MARCA_CON_FIJOS, idioma)[0]["content"]
+    assert instruccion in system.split("hashtags", 1)[1]
+    assert cabecera in system and MARCA_CON_FIJOS in system
+
+
+def test_terminos_del_glosario_que_el_video_no_dice_tampoco_son_hashtags():
+    # El perfil de SIX Podcast no tiene marca, pero el glosario sí lleva Evolve2Digital.
+    r = _respuesta_ok()
+    r["hashtags"] = ["#evolve2digital", "#claude", "#binance", "#phishing", "#cripto"]
+    c = cap.generar("Claude y el ataque a Binance por phishing.", "", "m",
+                    cliente=lambda *a: r, terminos=("Evolve2Digital", "Claude"))
+    assert c.hashtags[:4] == ["#claude", "#binance", "#phishing", "#cripto"]
+    assert "#evolve2digital" not in c.hashtags
