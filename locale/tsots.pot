@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: The Silence of the Shorts\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 11:36+0100\n"
+"POT-Creation-Date: 2026-12-02 15:05+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -623,6 +623,9 @@ msgstr ""
 msgid "El modelo Whisper se descargará al primer uso ({tamano})."
 msgstr ""
 
+msgid "El modelo de lenguaje se quedó escribiendo sin cerrar la respuesta. Pasa de vez en cuando; Ollama funciona."
+msgstr ""
+
 msgid "El modelo de limpieza (ClearVoice) o Whisper han agotado la RAM/GPU. Los vídeos largos a 48 kHz cargan el audio completo en memoria."
 msgstr ""
 
@@ -630,7 +633,18 @@ msgstr ""
 msgid "El modelo no propuso un título de 3 a 5 palabras: «{titulo}»"
 msgstr ""
 
+msgid "El modelo no terminó la respuesta"
+msgstr ""
+
 msgid "El modelo se descargará al primer uso."
+msgstr ""
+
+#, python-brace-format
+msgid "El modelo {modelo} no terminó de responder en {segundos:.0f} s"
+msgstr ""
+
+#, python-brace-format
+msgid "El modelo {modelo} se alargó más de {tokens} tokens sin terminar la respuesta"
 msgstr ""
 
 msgid "El perfil del servicio donde conectaste tus redes."
@@ -2290,6 +2304,9 @@ msgid "Volver a leer los modelos instalados en Ollama (tras un ollama pull)."
 msgstr ""
 
 msgid "Volver a procesar"
+msgstr ""
+
+msgid "Vuelve a intentarlo. Si se repite con el mismo vídeo, elige en el panel otro modelo para el caption."
 msgstr ""
 
 #, python-brace-format

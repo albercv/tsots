@@ -153,6 +153,15 @@ _CONOCIDOS: tuple[tuple[re.Pattern[str], str, str, str], ...] = (
            "técnico)"),
     ),
     (
+        re.compile(r"no terminó de responder en|did not finish answering in|"
+                   r"se alargó más de .* tokens|ran past .* tokens", re.I),
+        N_("El modelo no terminó la respuesta"),
+        N_("El modelo de lenguaje se quedó escribiendo sin cerrar la respuesta. "
+           "Pasa de vez en cuando; Ollama funciona."),
+        N_("Vuelve a intentarlo. Si se repite con el mismo vídeo, elige en el "
+           "panel otro modelo para el caption."),
+    ),
+    (
         re.compile(r"Ollama no responde|Ollama is not responding", re.I),
         N_("Ollama no responde"),
         N_("No hay servidor en http://localhost:11434 y no se pudo arrancar "
