@@ -282,3 +282,28 @@ def test_medir_tras_destruir_el_dialogo(qtbot, carpeta, ajustes):
     delete(dialogo)  # como al cerrarlo: Qt borra sus casillas
     soltar.set()
     qtbot.waitUntil(lambda: segundo_plano.vivas() == 0, timeout=5000)
+
+
+def test_lista_larga_se_resume_y_va_entera_a_los_detalles():
+    from app.widgets import dialogo_publicar_shorts as mod
+    pocas = [f"• Corto {i}" for i in range(mod.MAX_EN_LISTA)]
+    assert mod.lista_confirmacion(pocas) == ("\n".join(pocas), None)
+    muchas = [f"• Corto {i}" for i in range(31)]
+    visible, detalle = mod.lista_confirmacion(muchas)
+    assert visible.splitlines()[:mod.MAX_EN_LISTA] == muchas[:mod.MAX_EN_LISTA]
+    assert len(visible.splitlines()) == mod.MAX_EN_LISTA + 1 and "21 más" in visible
+    assert detalle == "\n".join(muchas)
+
+
+def test_pregunta_con_detalles_usa_una_caja_con_lista_desplegable(qtbot, monkeypatch):
+    from app.widgets import dialogo_publicar_shorts as mod
+    vistas = []
+
+    def exec_falso(caja):
+        vistas.append((caja.text(), caja.detailedText(), caja.defaultButton()
+                       is caja.button(QMessageBox.StandardButton.Cancel)))
+        return QMessageBox.StandardButton.Yes.value
+
+    monkeypatch.setattr(mod.QMessageBox, "exec", exec_falso)
+    assert mod.preguntar(None, "Título", "¿Programarlos?", "• a\n• b") is True
+    assert vistas == [("¿Programarlos?", "• a\n• b", True)]
