@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: The Silence of the Shorts\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 15:05+0100\n"
+"POT-Creation-Date: 2026-12-03 09:08+0100\n"
 "PO-Revision-Date: 2026-09-11 08:30+0200\n"
 "Last-Translator: Alberto Carrasco <alberto.carrasco@evolve2digital.com>\n"
 "Language-Team: English\n"
@@ -2647,6 +2647,10 @@ msgstr "Remove the profile “{perfil}” from TSOTS? Its publishing settings in
 #, python-brace-format
 msgid "Última comprobación: {fecha}"
 msgstr "Last checked: {fecha}"
+
+#, python-brace-format
+msgid "…y {n} más (la lista completa está en «Mostrar detalles…»)"
+msgstr "…and {n} more (the full list is under «Show Details…»)"
 
 msgid "‹ Anterior"
 msgstr "‹ Previous"
