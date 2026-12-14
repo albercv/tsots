@@ -2,6 +2,23 @@
 
 All notable changes, newest first. Same text as the [GitHub Releases](https://github.com/albercv/tsots/releases).
 
+## v1.17.1 — 2026-12-14
+
+### New since v1.17.0
+
+**Scheduling many shorts** (#78)
+- The **Schedule shorts** confirmation lists at most 10 shorts and keeps the full list under **Show details**, so the buttons stay on screen.
+
+**Blog draft on macOS 15 and earlier** (#79)
+- A failed blog draft is now moved to `errores/` with its reason. Before, it could be filed as done and its copy of the video removed.
+
+**Open source** (#79)
+- Demo GIFs, one-command install, contributing guide, issue templates and tests on GitHub Actions.
+
+**Upgrading:**
+- Download `main` again, or run `git pull`.
+- Reopen the app.
+
 ## v1.17.0 — 2026-12-02
 
 ### New since v1.16.0
