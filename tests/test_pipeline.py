@@ -277,7 +277,10 @@ def test_aviso_de_cortar_silencios_modo_solo_silencios(entorno, tmp_path):
     ]
 
 
-def test_caption_con_subtitulos_reutiliza_transcripcion(entorno_caption, tmp_path):
+def test_caption_con_subtitulos_reutiliza_transcripcion(
+        entorno_caption, tmp_path, monkeypatch):
+    # La etiqueta no puede depender de la caché de Whisper de quien ejecuta.
+    monkeypatch.setattr(pipeline, "modelo_en_cache", lambda _modelo: True)
     llamadas, video, base = entorno_caption
     salida = tmp_path / "f.mp4"
     eventos: list[dict] = []

@@ -87,16 +87,34 @@ def test_carpeta_linkedin_previa_se_reemplaza(tmp_path):
 
 
 def test_texto_de_linkedin_fallido_no_impide_el_blog(tmp_path):
+    llamadas = []
+
     def cliente_roto(m, msgs, esq):
+        llamadas.append(m)
         raise PasoFallido("Ollama no responde")
 
     final, res = _llamar(tmp_path, cliente=cliente_roto)
     assert res.linkedin_md is None and str(res.fallo_linkedin) == "Ollama no responde"
+    assert len(llamadas) == 2  # se reintenta una vez
     assert not final.with_suffix(".linkedin.md").exists()
     car = final.with_suffix(".linkedin")
     assert (car / "01_portada.png").exists() and len(list(car.glob("0[2-9]_*"))) == 2
     for f in ("video.mp4", "transcripcion.txt", "portada.png", "meta.json"):
         assert (res.carpeta_blog / f).exists()
+
+
+def test_texto_de_linkedin_se_reintenta_una_vez(tmp_path):
+    llamadas = []
+
+    def cliente_embalado_una_vez(m, msgs, esq):
+        llamadas.append(m)
+        if len(llamadas) == 1:
+            raise PasoFallido("El modelo m se alargó")
+        return CLIENTE(m, msgs, esq)
+
+    final, res = _llamar(tmp_path, cliente=cliente_embalado_una_vez)
+    assert len(llamadas) == 2 and res.fallo_linkedin is None
+    assert res.linkedin_md == final.with_suffix(".linkedin.md") and res.linkedin_md.exists()
 
 
 CARA = np.array([[40, 20, 120, 80, 0.99]])  # cara entera en un fotograma de 160×90

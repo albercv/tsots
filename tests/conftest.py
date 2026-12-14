@@ -94,11 +94,13 @@ def logs_en_tmp(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def idioma_fuente():
+def idioma_fuente(monkeypatch):
     """Los tests comparan cadenas en español (idioma fuente) salvo que un
     test instale otro idioma explícitamente."""
     from videopipeline import i18n
 
+    # La ventana y los CLI vuelven a detectar el idioma del entorno.
+    monkeypatch.setenv(i18n.VARIABLE_ENTORNO, "es")
     i18n.instalar("es")
     yield
     i18n.instalar("es")

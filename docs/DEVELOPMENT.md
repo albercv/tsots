@@ -651,6 +651,17 @@ the caption and the LinkedIn post, never their hashtags:
 Captions written before this rule keep their hashtags until the caption is
 redone.
 
+## Runaway answers from the caption model
+
+`ollama.chat_json` caps every answer at `MAX_TOKENS` (4096; a LinkedIn post is
+~500). Without the cap a model that loops writes until it fills `num_ctx`
+(~13k tokens, about 5 minutes) and the 300 s wait runs out. A capped answer
+(`done_reason: "length"`) fails at once with «El modelo … se alargó más de
+… tokens», and a timeout says «El modelo … no terminó de responder en … s»
+instead of blaming Ollama; `errores.py` explains both. The LinkedIn text
+(`difusion._post_linkedin`) is asked for twice before giving up, because a
+loop is rare and the second attempt usually works.
+
 ## Glossary of terms
 
 `videopipeline/glosario.py` (pure, no I/O). The user's text (QSettings key

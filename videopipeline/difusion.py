@@ -142,10 +142,13 @@ def _post_linkedin(candidatos: list[Candidato], portada: Candidato, titulo: str,
                    modelo: str, cliente, idioma: str) -> tuple[str | None, Exception | None]:
     """Fotos y texto del post; (texto, fallo): sin texto las fotos quedan igual."""
     texto, ideas, fallo = None, [], None
-    try:
-        texto, ideas = linkedin.generar(transcripcion, contexto_marca, modelo, cliente, idioma)
-    except Exception as error:  # noqa: BLE001 — sin texto de LinkedIn el blog sigue
-        fallo = error
+    for _intento in range(2):  # a veces el modelo se embala; la segunda suele salir
+        try:
+            texto, ideas = linkedin.generar(transcripcion, contexto_marca, modelo, cliente, idioma)
+            fallo = None
+            break
+        except Exception as error:  # noqa: BLE001 — sin texto de LinkedIn el blog sigue
+            fallo = error
     # Portada; luego, sin la cara: una tarjeta por idea clave y las capturas
     _componer(portada, titulo, TAM_LINKEDIN, car / "01_portada.png", con_logo=True)
     sin_cara = [c for c in candidatos if not c.cara and c is not portada]

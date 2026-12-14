@@ -1,0 +1,21 @@
+name: Bug / Fallo
+description: Something does not work · Algo no funciona
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened? · ¿Qué ha pasado?
+      description: What you did, what you expected and what you got. · Qué hiciste, qué esperabas y qué ocurrió.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Mac, macOS and TSOTS version · Mac, macOS y versión de TSOTS
+      placeholder: M2, macOS 15.1, v1.17.0
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Log
+      description: From the "Open log" button or `logs/`. Remove personal data and keys first. · Del botón "Abrir log" o de `logs/`. Quita antes datos personales y claves.
+      render: text

@@ -146,6 +146,11 @@ def motivo_pesado(modelo: Modelo, memoria: int) -> str:
     ).format(total=_gb(modelo.tamano + MARGEN_CONTEXTO), memoria=_gb(memoria))
 
 
+# Tope de tokens por respuesta: el post de LinkedIn ocupa ~500. Sin él, un
+# modelo que se embala escribe hasta llenar el contexto (~5 min) y se agota la espera.
+MAX_TOKENS = 4096
+
+
 def _post_json(ruta: str, cuerpo: dict, modelo: str, url: str, timeout: float) -> object:
     """POST JSON a `url + ruta` y devuelve el JSON de la respuesta, ya parseado.
 
@@ -178,6 +183,11 @@ def _post_json(ruta: str, cuerpo: dict, modelo: str, url: str, timeout: float) -
             detalle=detalle,
         ) from None
     except (urllib.error.URLError, OSError) as error:
+        if isinstance(error, TimeoutError) or isinstance(getattr(error, "reason", None), TimeoutError):
+            raise PasoFallido(
+                _("El modelo {modelo} no terminó de responder en {segundos:.0f} s").format(
+                    modelo=modelo, segundos=timeout), detalle=str(error)
+            ) from None
         raise PasoFallido(
             _("Ollama no responde en {url}").format(url=url), detalle=str(error)
         ) from None
@@ -203,7 +213,7 @@ def chat_json(
         # 5 min y el siguiente vídeo de la cola limpia audio y transcribe con
         # esos GB ocupados. Quien encadena llamadas lo mantiene y llama a `descargar`.
         "keep_alive": keep_alive,
-        "options": {"temperature": temperatura, "num_ctx": 16384},
+        "options": {"temperature": temperatura, "num_ctx": 16384, "num_predict": MAX_TOKENS},
     }, modelo, url, timeout)
     try:
         contenido = respuesta.get("message", {}).get("content", "")
@@ -213,6 +223,12 @@ def chat_json(
             _("Ollama devolvió una respuesta no válida"),
             detalle=json.dumps(respuesta)[:2000]
         ) from None
+    if respuesta.get("done_reason") == "length":
+        raise PasoFallido(
+            _("El modelo {modelo} se alargó más de {tokens} tokens sin terminar la respuesta").format(
+                modelo=modelo, tokens=MAX_TOKENS),
+            detalle=str(contenido)[-2000:],
+        )
     try:
         return json.loads(contenido)
     except (json.JSONDecodeError, TypeError):

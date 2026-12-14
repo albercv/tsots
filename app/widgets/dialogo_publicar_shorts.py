@@ -38,6 +38,30 @@ from .dialogo_publicar import DialogoPublicar, HiloPublicacion, fecha_local, log
 from .selector_ubicacion import describir_ubicacion
 
 FILAS_VISIBLES = 6  # a partir de aquí, la lista se desplaza
+# Más líneas que estas hacían la confirmación más alta que la pantalla y
+# dejaban el botón fuera: el resto va en «Mostrar detalles…», que tiene scroll.
+MAX_EN_LISTA = 10
+
+
+def lista_confirmacion(lineas: list[str]) -> tuple[str, str | None]:
+    """(lo que se lista en el mensaje, la lista entera para los detalles o None)."""
+    if len(lineas) <= MAX_EN_LISTA:
+        return "\n".join(lineas), None
+    resto = _("…y {n} más (la lista completa está en «Mostrar detalles…»)").format(
+        n=len(lineas) - MAX_EN_LISTA)
+    return "\n".join(lineas[:MAX_EN_LISTA] + [resto]), "\n".join(lineas)
+
+
+def preguntar(padre, titulo: str, texto: str, detalle: str | None) -> bool:
+    """Sí/Cancelar, con Cancelar por defecto; `detalle` va en la parte desplegable."""
+    botones = QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel
+    if detalle is None:
+        return QMessageBox.question(padre, titulo, texto, botones,
+                                    QMessageBox.StandardButton.Cancel) == QMessageBox.StandardButton.Yes
+    caja = QMessageBox(QMessageBox.Icon.Question, titulo, texto, botones, padre)
+    caja.setDefaultButton(QMessageBox.StandardButton.Cancel)
+    caja.setDetailedText(detalle)
+    return QMessageBox.StandardButton(caja.exec()) == QMessageBox.StandardButton.Yes
 
 
 @dataclass(eq=False)
@@ -238,8 +262,9 @@ class DialogoPublicarShorts(DialogoPublicar):
                 previas.append(_("«{titulo}» ya estaba en {lista}").format(
                     titulo=fila.corto.titulo,
                     lista=", ".join(p.nombre for p in ORDEN if p in ultimas)))
+        lista, detalle = lista_confirmacion(lineas)
         texto = _("Se programarán {n} shorts:\n\n{lista}\n\n{resumen}").format(
-            n=len(lineas), lista="\n".join(lineas), resumen=self._resumen())
+            n=len(lineas), lista=lista, resumen=self._resumen())
         if set(self.ubicacion().plataformas()) & elegidas:
             texto += "\n\n" + _("Ubicación: {ubicacion}").format(
                 ubicacion=describir_ubicacion(self.ubicacion(), elegidas))
@@ -247,10 +272,7 @@ class DialogoPublicarShorts(DialogoPublicar):
             texto += "\n\n" + _("⚠ Ya publicado o programado antes:") + "\n" + "\n".join(
                 "• " + p for p in previas) + "\n" + _("Si sigues, saldrán repetidos.")
         texto += "\n\n" + _("¿Programarlos?")
-        return QMessageBox.question(
-            self, _("Publicar shorts"), texto,
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Cancel) == QMessageBox.StandardButton.Yes
+        return preguntar(self, _("Publicar shorts"), texto, detalle)
 
     def publicar(self) -> None:
         if self.publicando:

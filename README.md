@@ -2,6 +2,16 @@
 
 <p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
 
+<p align="center"><b>Drop in a talking-head video, get it back ready to publish: clean voice, no silences, subtitles and captions, all on your Mac. English and Spanish.</b></p>
+
+<p align="center">
+<a href="https://github.com/albercv/tsots/actions/workflows/tests.yml"><img src="https://github.com/albercv/tsots/actions/workflows/tests.yml/badge.svg?branch=develop" alt="Tests"></a>
+<a href="https://github.com/albercv/tsots/releases/latest"><img src="https://img.shields.io/github/v/release/albercv/tsots" alt="Release"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/albercv/tsots" alt="Apache-2.0"></a>
+</p>
+
+<p align="center"><img src="docs/img/demo.en.gif" alt="Demo: a video is cleaned, cut, subtitled and captioned" width="880"></p>
+
 # The Silence of the Shorts
 
 A Mac desktop app that gets a talking-head video ready to publish: it
@@ -41,6 +51,16 @@ The installer takes care of Homebrew, Python, ffmpeg, auto-editor and
 Ollama. No programming knowledge needed.
 
 ## Installation
+
+Paste this in Terminal:
+
+```bash
+git clone -b main https://github.com/albercv/tsots.git ~/Documents/tsots && ~/Documents/tsots/instalar.command
+```
+
+If macOS offers to install the developer tools, accept and run the command again. To upgrade later, `git pull` in that folder.
+
+### Without Terminal
 
 1. Download the stable version (**`main`** branch): the direct ZIP
    [tsots-main.zip](https://github.com/albercv/tsots/archive/refs/heads/main.zip),
@@ -649,3 +669,7 @@ adding a `.po` file — see the development docs).
 
 License: Apache-2.0 (see `LICENSE`). Includes code from
 ClearerVoice-Studio, © Alibaba, under the same license.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).

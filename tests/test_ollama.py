@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import subprocess
 import threading
+import urllib.error
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
@@ -86,6 +87,38 @@ def test_chat_json_envia_formato_y_parsea(servidor_falso):
     assert cuerpo["options"]["num_ctx"] == 16384
     # Liberar la memoria del modelo en cuanto responde.
     assert cuerpo["keep_alive"] == 0
+    # Un modelo que se embala no puede llenar todo el contexto.
+    assert cuerpo["options"]["num_predict"] == ollama.MAX_TOKENS
+
+
+def test_chat_json_respuesta_cortada_por_longitud(servidor_falso):
+    _Falso.respuestas["/api/chat"] = (
+        200, {"message": {"role": "assistant", "content": '{"titulo": "Ho'},
+              "done_reason": "length"})
+    with pytest.raises(PasoFallido, match="gemma4:12b-mlx") as e:
+        ollama.chat_json("gemma4:12b-mlx", [{"role": "user", "content": "x"}], {},
+                         url=servidor_falso)
+    assert "se alargó" in str(e.value)
+
+
+@pytest.mark.parametrize("error", [TimeoutError("timed out"),
+                                   urllib.error.URLError(TimeoutError("timed out"))])
+def test_chat_json_tiempo_agotado_no_dice_que_ollama_no_responde(monkeypatch, error):
+    def lento(*a, **k):
+        raise error
+    monkeypatch.setattr(ollama.urllib.request, "urlopen", lento)
+    with pytest.raises(PasoFallido) as e:
+        ollama.chat_json("gemma4:12b-mlx", [], {}, timeout=300)
+    assert "gemma4:12b-mlx" in str(e.value) and "300 s" in str(e.value)
+    assert "no responde" not in str(e.value)
+
+
+def test_chat_json_sin_servidor_sigue_diciendo_que_no_responde(monkeypatch):
+    def rechazo(*a, **k):
+        raise urllib.error.URLError(ConnectionRefusedError("refused"))
+    monkeypatch.setattr(ollama.urllib.request, "urlopen", rechazo)
+    with pytest.raises(PasoFallido, match="Ollama no responde"):
+        ollama.chat_json("m", [], {})
 
 
 def test_chat_json_modelo_no_descargado(servidor_falso):

@@ -92,12 +92,12 @@ while [ "$nuevas" = 1 ]; do
             --allowedTools "$HERRAMIENTAS" --disallowedTools "$PROHIBIDAS" \
             --settings "$AJUSTES" --setting-sources project,local) > "$carpeta/claude.log" 2>&1
         rc=$?
-        url="$(plutil -extract url raw -o - "$carpeta/resultado.json" 2>/dev/null)"
+        url="$(plutil -extract url raw -o - "$carpeta/resultado.json" 2>/dev/null)" || url=""
         if [ -n "$url" ]; then
             mover hechos "borrador $url"
             continue
         fi
-        slug="$(plutil -extract slug raw -o - "$carpeta/borrador.json" 2>/dev/null)"
+        slug="$(plutil -extract slug raw -o - "$carpeta/borrador.json" 2>/dev/null)" || slug=""
         {
             [ "$rc" -eq 142 ] && echo "Tiempo agotado: claude no terminó en $((LIMITE / 60)) min ($LIMITE s)."
             [ -n "$slug" ] && echo "El borrador ya está creado en el blog (slug $slug):" \
