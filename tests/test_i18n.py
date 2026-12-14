@@ -46,6 +46,8 @@ def test_detectar_prefiere_variable_de_entorno(monkeypatch):
     monkeypatch.setenv("TSOTS_LANG", "en")
     assert i18n.detectar() == "en"
     monkeypatch.setenv("TSOTS_LANG", "sistema")
+    monkeypatch.delenv("LC_ALL", raising=False)
+    monkeypatch.delenv("LC_MESSAGES", raising=False)
     monkeypatch.setenv("LANG", "en_GB.UTF-8")
     assert i18n.detectar() == "en"
     monkeypatch.setenv("LANG", "es_ES.UTF-8")

@@ -2,6 +2,16 @@
 
 <p align="center"><a href="README.md">English</a> · <b>Español</b></p>
 
+<p align="center"><b>Suelta un vídeo hablando a cámara y recíbelo listo para publicar: voz limpia, sin silencios, con subtítulos y caption, todo en tu Mac. En español e inglés.</b></p>
+
+<p align="center">
+<a href="https://github.com/albercv/tsots/actions/workflows/tests.yml"><img src="https://github.com/albercv/tsots/actions/workflows/tests.yml/badge.svg?branch=develop" alt="Tests"></a>
+<a href="https://github.com/albercv/tsots/releases/latest"><img src="https://img.shields.io/github/v/release/albercv/tsots" alt="Release"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/albercv/tsots" alt="Apache-2.0"></a>
+</p>
+
+<p align="center"><img src="docs/img/demo.es.gif" alt="Demo: un vídeo se limpia, se recorta, se subtitula y recibe su caption" width="880"></p>
+
 # The Silence of the Shorts
 
 App de escritorio para Mac que deja un vídeo hablado listo para publicar:
@@ -43,6 +53,16 @@ No hace falta saber programar.
 
 ## Instalación
 
+Pega esto en la Terminal:
+
+```bash
+git clone -b main https://github.com/albercv/tsots.git ~/Documents/tsots && ~/Documents/tsots/instalar.command
+```
+
+Si macOS ofrece instalar las herramientas de desarrollo, acepta y vuelve a ejecutar el comando. Para actualizar más tarde, `git pull` en esa carpeta.
+
+### Sin Terminal
+
 1. Descarga la versión estable (rama **`main`**): el ZIP directo
    [tsots-main.zip](https://github.com/albercv/tsots/archive/refs/heads/main.zip),
    la [última Release](https://github.com/albercv/tsots/releases/latest) o
@@ -58,7 +78,7 @@ No hace falta saber programar.
    (para Homebrew) y tardará entre 10 y 30 minutos según tu conexión.
    Cuando termine verás **Instalación completa**.
 
-Al acabar tendrás el icono 🎬 **The Silence of the Shorts** en el Dock.
+Al acabar tendrás el icono 🐑 **The Silence of the Shorts** en el Dock.
 
 Si algo falla a mitad, vuelve a ejecutar `instalar.command`: retoma donde
 lo dejó. Para desinstalar: `desinstalar.command`.
@@ -649,3 +669,7 @@ opcional), PySide6 (interfaz). Documentación técnica en `docs/DEVELOPMENT.md` 
 
 Licencia: Apache-2.0 (ver `LICENSE`). Incluye código de ClearerVoice-Studio,
 © Alibaba, bajo la misma licencia.
+
+## Contribuir
+
+Mira [CONTRIBUTING.es.md](CONTRIBUTING.es.md) y el [registro de cambios](CHANGELOG.md) (en inglés).

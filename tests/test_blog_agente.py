@@ -97,6 +97,19 @@ def test_carpeta_sin_resultado_pasa_a_errores_con_motivo(tmp_path):
     assert not (blog / "pendientes" / "2026-11-08-video").exists()
 
 
+def test_un_plutil_que_escribe_el_error_en_stdout_no_cuenta_como_hecho(tmp_path):
+    # macOS 15 y anteriores: el aviso de «no existe la clave» sale por stdout.
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "plutil").write_text("#!/bin/bash\necho 'Could not extract value'\nexit 1\n")
+    (bin_ / "plutil").chmod(0o755)
+    blog = _blog(tmp_path, "2026-11-08-video")
+    r = _ejecutar(tmp_path, blog, "exit 1\n")
+    assert r.returncode == 0, r.stderr
+    assert (blog / "errores" / "2026-11-08-video" / "motivo.txt").exists()
+    assert not (blog / "hechos" / "2026-11-08-video").exists()
+
+
 def test_carpetas_ocultas_se_ignoran(tmp_path):
     blog = _blog(tmp_path, ".video.tmp", "2026-11-08-otro")
     r = _ejecutar(tmp_path, blog, f"echo '{RESULTADO}' > resultado.json\n")
