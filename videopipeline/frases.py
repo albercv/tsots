@@ -69,15 +69,23 @@ def _parrafos(bloques: object, total: int) -> list[list[int]]:
 
 
 def _armar(frases: list[str], parrafos: list[list[int]], cabe: Callable[[str], bool]) -> str:
+    """Cada bloque entra entero o no entra: saltarse una frase y seguir con las
+    de después deja trozos sueltos. Del primero, si no cabe, las seguidas que quepan."""
     elegidos: list[str] = []
     for parrafo in parrafos:
-        actual = ""
-        for i in parrafo:
-            candidato = f"{actual} {frases[i]}" if actual else frases[i]
-            if cabe("\n\n".join([*elegidos, candidato])):
-                actual = candidato
-        if actual:
-            elegidos.append(actual)
+        entero = " ".join(frases[i] for i in parrafo)
+        if cabe("\n\n".join([*elegidos, entero])):
+            elegidos.append(entero)
+        elif not elegidos:
+            actual = ""
+            for i in parrafo:
+                candidato = f"{actual} {frases[i]}" if actual else frases[i]
+                if cabe(candidato):
+                    actual = candidato
+                elif actual:
+                    break
+            if actual:
+                elegidos.append(actual)
     return "\n\n".join(elegidos)
 
 

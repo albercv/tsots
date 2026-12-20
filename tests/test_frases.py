@@ -41,9 +41,20 @@ def test_los_solapes_no_repiten_y_hasta_se_recorta():
     assert componer(F, bloques, _todo) == "Uno. ¿Dos?\n\n¡Tres! Cuatro."
 
 
-def test_la_que_no_cabe_se_salta():
+def test_el_primer_bloque_que_no_cabe_se_corta_sin_dejar_huecos():
     assert componer(["Corta.", "Muy muy larga.", "Fin."], [{"desde": 0, "hasta": 2}],
-                    lambda t: len(t) <= 12) == "Corta. Fin."
+                    lambda t: len(t) <= 12) == "Corta."
+
+
+def test_frase_inicial_que_no_cabe_se_salta():
+    assert componer(["Muy muy larga.", "Fin."], [{"desde": 0, "hasta": 1}],
+                    lambda t: len(t) <= 8) == "Fin."
+
+
+def test_un_bloque_posterior_entra_entero_o_no_entra():
+    frases = ["Uno.", "¿Cómo?", "Una respuesta muy larga.", "Fin."]
+    bloques = [{"desde": 0, "hasta": 0}, {"desde": 1, "hasta": 2}, {"desde": 3, "hasta": 3}]
+    assert componer(frases, bloques, lambda t: len(t) <= 20) == "Uno.\n\nFin."
 
 
 @pytest.mark.parametrize("bloques", [
