@@ -629,8 +629,13 @@ scheduled. To change the time, cancel and schedule again.
 **What TSOTS declares for you, and what you choose.** On your behalf,
 TSOTS tells YouTube that the video is not made for kids and the language
 it was processed in, and tells TikTok, YouTube, Instagram, X and Facebook that it is not AI-generated.
-On each direct TikTok post you choose who can see it, comments, duets,
-stitch and commercial content; none of that is remembered. If TikTok does
+A direct TikTok post starts with "Everyone" selected (if your account
+offers it) and comments, duets and stitch ticked (except the ones your
+account turns off); you can change them, as well as commercial content, and
+changes are not remembered. TikTok's
+[guidelines for posting apps](https://developers.tiktok.com/doc/content-sharing-guidelines)
+ask for those values not to be preselected: bear that in mind if you connect
+TSOTS to a TikTok app of your own. If TikTok does
 not let the account post at that moment, the error arrives on upload. Music
 you put in `~/TSOTS/musica` must be licensed for social networks (the music
 TSOTS synthesizes is fine). The paid-partnership label on Instagram and

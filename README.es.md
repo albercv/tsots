@@ -628,8 +628,13 @@ programado. Para cambiar la fecha, cancela y vuelve a programar.
 **Qué declara TSOTS por ti y qué eliges tú.** En tu nombre, TSOTS dice a
 YouTube que el vídeo no es para niños y el idioma con el que se procesó, y
 dice a TikTok, YouTube, Instagram, X y Facebook que no está hecho con IA. En cada publicación
-directa de TikTok eliges quién puede verla, los comentarios, los dúos, el
-stitch y el contenido comercial; nada de eso se recuerda. Si TikTok no
+directa de TikTok salen ya elegidos «Todo el mundo» (si tu cuenta lo
+ofrece) y marcados los comentarios, los dúos y el stitch (salvo los que tu
+cuenta desactive); puedes cambiarlos, igual que el contenido comercial, y
+los cambios no se recuerdan. Las
+[normas de TikTok para apps que publican](https://developers.tiktok.com/doc/content-sharing-guidelines)
+piden que esos valores no vengan preseleccionados: si conectas TSOTS a una
+app tuya de TikTok, tenlo en cuenta. Si TikTok no
 deja publicar a la cuenta en ese momento, el error llega al subir. La
 música que pongas en `~/TSOTS/musica` debe tener licencia para redes (la
 que sintetiza TSOTS no da problema). La etiqueta de colaboración pagada de
