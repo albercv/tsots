@@ -10,11 +10,18 @@ from videopipeline.subtitles import Palabra
 def _respuesta_ok() -> dict:
     return {
         "titulo": "Chat GPT Ads: segundo día y validación",
-        "caption": "Hoy toca ser honestos.\n\n¿Y tú?",
+        "bloques_caption": [{"desde": 0, "hasta": 0}],
+        "bloques_x": [{"desde": 0, "hasta": 0}],
         "hashtags": ["#chatgptads", "#marketingdigital", "#ia", "#negocios",
                      "#emprender"],
         "palabras_clave": ["chat gpt ads", "validación perfil"],
     }
+
+
+def _caption_ok() -> cap.Caption:
+    r = _respuesta_ok()
+    return cap.Caption(r["titulo"], "Hoy toca ser honestos.\n\n¿Y tú?", r["hashtags"],
+                       r["palabras_clave"])
 
 
 def test_texto_plano_une_palabras():
@@ -47,7 +54,7 @@ def test_construir_mensajes_idioma_ingles():
     m = cap.construir_mensajes("x", "", idioma="en")
     assert "hashtags" in m[0]["content"]
     assert "Respond only with JSON" in m[0]["content"]
-    assert "Transcript:\nx" == m[1]["content"]
+    assert "Transcript:\n0. x" == m[1]["content"]
 
 
 def test_construir_mensajes_idioma_ingles_con_marca():
@@ -58,12 +65,12 @@ def test_construir_mensajes_idioma_ingles_con_marca():
 
 def test_construir_mensajes_idioma_desconocido_usa_espanol():
     m = cap.construir_mensajes("x", "", idioma="fr")
-    assert "Transcripción:\nx" == m[1]["content"]
+    assert "Transcripción:\n0. x" == m[1]["content"]
 
 
 def test_esquema_pide_los_cinco_campos():
-    assert set(cap.ESQUEMA["required"]) == {"titulo", "caption", "post_x", "hashtags",
-                                            "palabras_clave"}
+    assert set(cap.ESQUEMA["required"]) == {"titulo", "bloques_caption", "bloques_x",
+                                            "hashtags", "palabras_clave"}
 
 
 def test_generar_usa_cliente_y_devuelve_caption():
@@ -102,7 +109,7 @@ def test_generar_falla_si_transcripcion_vacia():
 
 
 def test_md_ida_y_vuelta(tmp_path):
-    c = cap.Caption(**_respuesta_ok())
+    c = _caption_ok()
     ruta = tmp_path / "v_limpio.md"
     cap.escribir_md(c, ruta)
     texto = ruta.read_text(encoding="utf-8")
@@ -118,7 +125,7 @@ def test_leer_md_inexistente_o_corrupto(tmp_path):
 
 
 def test_texto_completo_y_hashtags_texto():
-    c = cap.Caption(**_respuesta_ok())
+    c = _caption_ok()
     assert c.hashtags_texto == " ".join(_respuesta_ok()["hashtags"])
     completo = c.texto_completo()
     assert completo.splitlines()[0] == c.titulo
@@ -184,7 +191,7 @@ def test_hashtags_se_generan_despues_de_caption_y_palabras_clave():
     # Ollama genera en el orden del esquema: los hashtags deben salir cuando el
     # modelo ya ha escrito el caption y las palabras clave, para basarse en ellos.
     orden = list(cap.ESQUEMA["properties"])
-    assert orden.index("hashtags") > orden.index("caption")
+    assert orden.index("hashtags") > orden.index("bloques_caption")
     assert orden.index("hashtags") > orden.index("palabras_clave")
 
 
@@ -257,22 +264,61 @@ def test_generar_pasa_terminos_al_prompt():
 
 
 @pytest.mark.parametrize("idioma", ["es", "en"])
-def test_prompt_pide_post_x_con_su_limite(idioma):
+def test_prompt_pide_bloques_y_no_redaccion(idioma):
     system = cap.construir_mensajes("x", "", idioma=idioma)[0]["content"]
-    assert f"post_x" in system
-    assert f"{cap.MIN_POST_X}" in system and f"{cap.MAX_POST_X}" in system
+    assert "bloques_caption" in system and "bloques_x" in system
 
 
 def test_post_x_deja_sitio_a_un_hashtag_en_los_280_de_x():
     from videopipeline.redes.textos import MAX_TEXTO_X
-    assert cap.MIN_POST_X < cap.MAX_POST_X <= MAX_TEXTO_X - len("\n\n#hashtag_largo")
+    assert cap.MAX_POST_X <= MAX_TEXTO_X - len("\n\n#hashtag_largo")
 
 
-def test_generar_limpia_post_x_y_lo_tolera_ausente():
-    datos = _respuesta_ok() | {"post_x": "  Gancho   claro.\n\n\n\nIdea  uno. \n¿Y tú? "}
-    c = cap.generar("t", "", "m", cliente=lambda *_: datos)
-    assert c.post_x == "Gancho claro.\n\nIdea uno.\n¿Y tú?"
-    assert cap.generar("t", "", "m", cliente=lambda *_: _respuesta_ok()).post_x == ""
+# --- caption y post de X: solo frases del que habla ---------------------------
+
+T = "Anthropic limita Opus. Ya pasaba desde junio. ¿Quién decide?"
+
+
+def _gen(datos, transcripcion=T, **kw):
+    base = {"titulo": "T", "palabras_clave": ["opus"], "hashtags": ["#opus"]}
+    return cap.generar(transcripcion, "", "m", cliente=lambda *a: base | datos, **kw)
+
+
+def test_caption_y_x_son_frases_literales():
+    c = _gen({"bloques_caption": [{"desde": 0, "hasta": 0}, {"desde": 2, "hasta": 2}],
+              "bloques_x": [{"desde": 1, "hasta": 1}]})
+    assert c.caption == "Anthropic limita Opus.\n\n¿Quién decide?"
+    assert c.post_x == "Ya pasaba desde junio."
+
+
+def test_sin_bloques_usa_las_primeras_frases_y_no_falla():
+    assert _gen({}).caption == T
+
+
+def test_el_cierre_va_al_final_del_caption_y_no_en_x():
+    c = _gen({}, cierre="  Sígueme (enlace en bio).  ")
+    assert c.caption == f"{T}\n\nSígueme (enlace en bio)."
+    assert "bio" not in c.post_x
+
+
+def test_x_vacio_si_ninguna_frase_cabe():
+    assert _gen({}, transcripcion="palabra " * 40 + "fin.").post_x == ""
+
+
+def test_caption_no_pasa_de_200_palabras():
+    t = " ".join("Una frase de cinco palabras." for _ in range(80))
+    c = _gen({"bloques_caption": [{"desde": 0, "hasta": 79}]}, transcripcion=t)
+    assert len(c.caption.split()) == 200
+
+
+def test_video_de_una_sola_frase():
+    assert _gen({}, transcripcion="Hola a todos.").caption == "Hola a todos."
+
+
+@pytest.mark.parametrize("idioma", ["es", "en"])
+def test_el_modelo_recibe_las_frases_numeradas(idioma):
+    usuario = cap.construir_mensajes(T, "", idioma)[1]["content"]
+    assert "0. Anthropic limita Opus." in usuario and "2. ¿Quién decide?" in usuario
 
 
 def test_md_ida_y_vuelta_con_post_x(tmp_path):
