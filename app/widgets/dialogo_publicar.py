@@ -45,7 +45,7 @@ from videopipeline.redes.modelo import (
     ETIQUETAS_INSTAGRAM,
     ETIQUETAS_TIKTOK,
     ORDEN,
-    PRIVACIDADES_TIKTOK,
+    PRIVACIDAD_TIKTOK_INICIAL, PRIVACIDADES_TIKTOK,
     AjustesTikTok,
     Cuenta,
     ModoFacebook,
@@ -841,7 +841,7 @@ class DialogoPublicar(QDialog):
         combo.addItem(_("Elige quién puede verlo…"), "")
         for valor in privacidades:
             combo.addItem(_(PRIVACIDADES_TIKTOK[valor]), valor)
-        combo.setCurrentIndex(max(0, combo.findData("PUBLIC_TO_EVERYONE")))
+        combo.setCurrentIndex(max(0, combo.findData(PRIVACIDAD_TIKTOK_INICIAL)))
         combo.blockSignals(False)
         self._limitar_privacidad()
 
