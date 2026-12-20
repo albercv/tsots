@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: The Silence of the Shorts\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 09:08+0100\n"
+"POT-Creation-Date: 2026-12-20 12:43+0100\n"
 "PO-Revision-Date: 2026-09-11 08:30+0200\n"
 "Last-Translator: Alberto Carrasco <alberto.carrasco@evolve2digital.com>\n"
 "Language-Team: English\n"
@@ -359,6 +359,9 @@ msgstr "Science & Technology"
 msgid "Cierra otras aplicaciones, o divide el vídeo en partes más cortas."
 msgstr "Close other applications, or split the video into shorter parts."
 
+msgid "Cierre: se pega tal cual al final del caption y del post de LinkedIn."
+msgstr "Closing: pasted as written at the end of the caption and the LinkedIn post."
+
 msgid "Ciudad:"
 msgstr "City:"
 
@@ -449,8 +452,8 @@ msgstr "Branded content: a brand pays you or gives you something"
 msgid "Contexto de marca"
 msgstr "Brand context"
 
-msgid "Contexto de marca para el caption (quién eres, tono, CTA)."
-msgstr "Brand context for the caption (who you are, tone, CTA)."
+msgid "Contexto de marca para el título (quién eres y a quién hablas)."
+msgstr "Brand context for the title (who you are and who you talk to)."
 
 msgid "Contexto de marca que se añade al prompt."
 msgstr "Brand context added to the prompt."
@@ -618,8 +621,8 @@ msgstr "Edit with Claude…"
 msgid "Educación"
 msgstr "Education"
 
-msgid "Ej.: Soy Alberto, consultor de IA para pymes (Evolve2Digital). Tono directo y cercano. CTA: sígueme para más."
-msgstr "E.g.: I am Alberto, AI consultant for SMEs (Evolve2Digital). Direct, friendly tone. CTA: follow me for more."
+msgid "Ej.: Soy Alberto, consultor de IA para pymes (Evolve2Digital). Tono directo y cercano."
+msgstr "E.g.: I am Alberto, AI consultant for SMEs (Evolve2Digital). Direct, friendly tone."
 
 msgid "Ejecuta `ollama serve` en una terminal para ver el error, o abre la app de Ollama. Si el puerto 11434 está ocupado, libéralo."
 msgstr "Run `ollama serve` in a terminal to see the error, or open the Ollama app. If port 11434 is busy, free it."
@@ -717,9 +720,6 @@ msgstr "The service finished without giving the result for {plataforma}."
 #, python-brace-format
 msgid "El texto de LinkedIn falló: {error}. El blog sigue adelante; para publicar en LinkedIn, escribe el post en {ruta}.{sugerencia}"
 msgstr "The LinkedIn text failed: {error}. The blog goes ahead; to publish on LinkedIn, write the post in {ruta}.{sugerencia}"
-
-msgid "El texto de LinkedIn generado es demasiado corto"
-msgstr "The generated LinkedIn text is too short"
 
 #, python-brace-format
 msgid "El título no se pudo quemar: {error}. Vídeo guardado sin título."
@@ -1870,8 +1870,8 @@ msgstr "Remove"
 msgid "Quitar perfil"
 msgstr "Remove profile"
 
-msgid "Quién eres, a quién hablas, tono y llamada a la acción habitual. Se envía al modelo con cada vídeo; los hashtags salen solo de lo que se dice en el vídeo."
-msgstr "Who you are, who you talk to, tone and usual call to action. Sent to the model with every video; hashtags come only from what is said in the video."
+msgid "Quién eres y a quién hablas. Se envía al modelo para el título; los hashtags salen solo de lo que se dice en el vídeo."
+msgstr "Who you are and who you talk to. Sent to the model for the title; hashtags come only from what is said in the video."
 
 msgid ""
 "Qué hace el modelo con la voz.\n"
@@ -2728,6 +2728,9 @@ msgstr "📅 Scheduled for {fecha}"
 
 #~ msgid "Editar shorts ya creados"
 #~ msgstr "Edit existing shorts"
+
+#~ msgid "El texto de LinkedIn generado es demasiado corto"
+#~ msgstr "The generated LinkedIn text is too short"
 
 #~ msgid "ID del lugar en X (opcional)"
 #~ msgstr "X place ID (optional)"

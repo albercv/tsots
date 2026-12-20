@@ -389,3 +389,9 @@ def test_terminos_del_glosario_que_el_video_no_dice_tampoco_son_hashtags():
                     cliente=lambda *a: r, terminos=("Evolve2Digital", "Claude"))
     assert c.hashtags[:4] == ["#claude", "#binance", "#phishing", "#cripto"]
     assert "#evolve2digital" not in c.hashtags
+
+
+def test_esquema_pide_palabras_clave_de_sobra_para_completar_hashtags():
+    # Con vídeos cortos el modelo repite o propone genéricos; las palabras clave
+    # son el repuesto.
+    assert cap.ESQUEMA["properties"]["palabras_clave"]["minItems"] == cap.NUM_HASHTAGS + 1

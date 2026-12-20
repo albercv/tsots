@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument(
         "--marca", default="",
-        help=_("Contexto de marca para el caption (quién eres, tono, CTA)."),
+        help=_("Contexto de marca para el título (quién eres y a quién hablas)."),
     )
     parser.add_argument(
         "--glosario", type=Path, default=None,

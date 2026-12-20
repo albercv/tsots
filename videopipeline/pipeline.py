@@ -195,6 +195,7 @@ def _fase_caption(config: PipelineConfig, video_publicable: Path, final: Path,
             texto_plano(palabras), config.contexto_marca, config.modelo_caption,
             idioma=config.idioma_subs if config.idioma_subs in ("es", "en") else "es",
             terminos=terminos_caption(parsear_glosario(config.glosario)),
+            cierre=config.cierre,
         )
         escribir_md(caption, ruta_md)
     except Exception as error:  # noqa: BLE001 — degradación deliberada

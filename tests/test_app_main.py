@@ -282,7 +282,7 @@ def test_editar_marca_persiste_en_ajustes(qtbot, tmp_path, monkeypatch):
     visto = {}
 
     class DialogoFalso:
-        def __init__(self, texto_inicial="", parent=None, perfil=""):
+        def __init__(self, texto_inicial="", parent=None, perfil="", cierre=""):
             visto["inicial"] = texto_inicial
             visto["perfil"] = perfil
 
@@ -292,11 +292,15 @@ def test_editar_marca_persiste_en_ajustes(qtbot, tmp_path, monkeypatch):
         def texto(self):
             return "después"
 
+        def texto_cierre(self):
+            return "Sígueme."
+
     monkeypatch.setattr("app.main.DialogoMarca", DialogoFalso)
     ventana.panel.editar_marca.emit()
     assert visto["inicial"] == "antes"
     assert visto["perfil"] == "six"
     assert ventana.ajustes.contexto_marca == "después"
+    assert ventana.ajustes.cierre == "Sígueme."
 
 
 def test_selector_de_la_cabecera_fija_el_perfil_y_se_recarga_al_cerrar_redes(

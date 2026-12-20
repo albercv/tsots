@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: The Silence of the Shorts\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 09:08+0100\n"
+"POT-Creation-Date: 2026-12-20 12:43+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -354,6 +354,9 @@ msgstr ""
 msgid "Cierra otras aplicaciones, o divide el vídeo en partes más cortas."
 msgstr ""
 
+msgid "Cierre: se pega tal cual al final del caption y del post de LinkedIn."
+msgstr ""
+
 msgid "Ciudad:"
 msgstr ""
 
@@ -444,7 +447,7 @@ msgstr ""
 msgid "Contexto de marca"
 msgstr ""
 
-msgid "Contexto de marca para el caption (quién eres, tono, CTA)."
+msgid "Contexto de marca para el título (quién eres y a quién hablas)."
 msgstr ""
 
 msgid "Contexto de marca que se añade al prompt."
@@ -600,7 +603,7 @@ msgstr ""
 msgid "Educación"
 msgstr ""
 
-msgid "Ej.: Soy Alberto, consultor de IA para pymes (Evolve2Digital). Tono directo y cercano. CTA: sígueme para más."
+msgid "Ej.: Soy Alberto, consultor de IA para pymes (Evolve2Digital). Tono directo y cercano."
 msgstr ""
 
 msgid "Ejecuta `ollama serve` en una terminal para ver el error, o abre la app de Ollama. Si el puerto 11434 está ocupado, libéralo."
@@ -698,9 +701,6 @@ msgstr ""
 
 #, python-brace-format
 msgid "El texto de LinkedIn falló: {error}. El blog sigue adelante; para publicar en LinkedIn, escribe el post en {ruta}.{sugerencia}"
-msgstr ""
-
-msgid "El texto de LinkedIn generado es demasiado corto"
 msgstr ""
 
 #, python-brace-format
@@ -1828,7 +1828,7 @@ msgstr ""
 msgid "Quitar perfil"
 msgstr ""
 
-msgid "Quién eres, a quién hablas, tono y llamada a la acción habitual. Se envía al modelo con cada vídeo; los hashtags salen solo de lo que se dice en el vídeo."
+msgid "Quién eres y a quién hablas. Se envía al modelo para el título; los hashtags salen solo de lo que se dice en el vídeo."
 msgstr ""
 
 msgid ""

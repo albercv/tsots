@@ -99,7 +99,8 @@ ESQUEMA: dict = {
         "bloques_x": ESQUEMA_BLOQUES,
         # Orden importante: Ollama genera los campos en este orden, así los
         # hashtags salen después de las frases elegidas y las palabras clave.
-        "palabras_clave": {"type": "array", "items": {"type": "string"}},
+        "palabras_clave": {"type": "array", "items": {"type": "string"},
+                           "minItems": NUM_HASHTAGS + 1},
         "hashtags": {"type": "array", "items": {"type": "string"},
                      "minItems": NUM_HASHTAGS, "maxItems": NUM_HASHTAGS},
     },

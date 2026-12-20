@@ -14,7 +14,7 @@ from videopipeline.steps import PasoFallido
 from videopipeline.subtitles import Palabra
 
 HOY = date(2026, 11, 8)
-CLIENTE = lambda m, msgs, esq: {"texto": "Gancho.\n\n" + "x" * 1400, "hashtags": ["#ia"]}
+CLIENTE = lambda m, msgs, esq: {"bloques": [], "hashtags": ["#ia"]}
 
 
 def _nitida(i=0):
@@ -61,6 +61,11 @@ def test_preparar_escribe_linkedin_y_blog(tmp_path):
     assert all((blog / c["archivo"]).exists() and "segundo" in c for c in meta["candidatos"])
     assert meta["titulo_seo"] is None and meta["idioma"] == "es"
     assert not (tmp_path / "blog" / "pendientes" / ".x.tmp").exists()
+
+
+def test_el_cierre_va_en_el_post_antes_de_los_hashtags(tmp_path):
+    _final, res = _llamar(tmp_path, cierre="Fin.")
+    assert res.linkedin_md.read_text(encoding="utf-8") == "hola\n\nFin.\n\n#ia"
 
 
 def test_nombre_ocupado_en_hechos_lleva_sufijo(tmp_path):

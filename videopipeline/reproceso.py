@@ -557,7 +557,7 @@ class _Pasada:
                 nombre=ficha.nombre, base=self.base,
                 video_blog=final if horizontal else self.base, final=final,
                 palabras=palabras, titulo=corto, idioma=idioma,
-                contexto_marca=c.contexto_marca, modelo=c.modelo_caption,
+                contexto_marca=c.contexto_marca, cierre=c.cierre, modelo=c.modelo_caption,
                 con_blog="blog" in partes, con_linkedin="linkedin" in partes)
         except Exception as error:  # noqa: BLE001 — degradación deliberada
             _avisar(self.on_progress,
