@@ -80,16 +80,16 @@ def _armar(frases: list[str], parrafos: list[list[int]], cabe: Callable[[str], b
             actual = ""
             for i in parrafo:
                 candidato = f"{actual} {frases[i]}" if actual else frases[i]
-                if cabe(candidato):
-                    actual = candidato
-                elif actual:
+                if not cabe(candidato):
                     break
+                actual = candidato
             if actual:
                 elegidos.append(actual)
     return "\n\n".join(elegidos)
 
 
 def componer(frases: list[str], bloques: object, cabe: Callable[[str], bool]) -> str:
-    """Las frases elegidas que caben; sin selección que valga, las primeras."""
-    return (_armar(frases, _parrafos(bloques, len(frases)), cabe)
-            or _armar(frases, [list(range(len(frases)))], cabe))
+    """Las frases elegidas que caben (vacío si ninguna); las primeras solo si la
+    selección no vale."""
+    parrafos = _parrafos(bloques, len(frases)) or [list(range(len(frases)))]
+    return _armar(frases, parrafos, cabe)

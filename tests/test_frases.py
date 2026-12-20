@@ -46,9 +46,10 @@ def test_el_primer_bloque_que_no_cabe_se_corta_sin_dejar_huecos():
                     lambda t: len(t) <= 12) == "Corta."
 
 
-def test_frase_inicial_que_no_cabe_se_salta():
-    assert componer(["Muy muy larga.", "Fin."], [{"desde": 0, "hasta": 1}],
-                    lambda t: len(t) <= 8) == "Fin."
+@pytest.mark.parametrize("bloque", [{"desde": 1, "hasta": 2}, {"desde": 1, "hasta": 1}])
+def test_eleccion_valida_que_no_cabe_no_deja_trozo_ni_saludo(bloque):
+    frases = ["Hola.", "Una frase muy muy larga.", "¿Por qué?"]
+    assert componer(frases, [bloque], lambda t: len(t) <= 12) == ""
 
 
 def test_un_bloque_posterior_entra_entero_o_no_entra():
