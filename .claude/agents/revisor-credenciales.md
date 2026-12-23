@@ -28,7 +28,8 @@ the files listed in your description plus any new file that calls
 4. Tests never reach the Internet or the real Keychain: the autouse fixtures in
    `tests/conftest.py` stay intact; new network code is covered by
    `tests/redes_falsos.py`-style fakes. Only `-m lenta` tests touch real
-   services, and they upload to TikTok **as a draft only** and skip without a key.
+   services, and they upload to TikTok **as a draft only** and skip without a key
+   or without `TSOTS_REAL_NETWORK_TESTS=1`.
 5. Nothing is published to a social network without an explicit user
    confirmation in the GUI; the blog agent only uploads media for a draft.
 6. Errors from providers are shown without echoing request headers or bodies
