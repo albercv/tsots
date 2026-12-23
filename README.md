@@ -122,7 +122,7 @@ SIN_DOCK=1 ./instalar.command     # without the Dock icon
    - **Subtitles**: style (8 to choose from: Reels bold, karaoke, green
      karaoke, Impact, yellow, minimal, black box and white box), position,
      size, language and Whisper model size. The **Preview** tab shows how they
-     look on a real frame of the selected video.
+     look on a real frame of the selected video, with sample text in the app's language.
    - **Opening title** (checkbox in the Subtitles section, on by default):
      3 to 5 keywords from the video, large at the top during its first 5
      seconds. Ollama writes them from the transcript, with the caption's
