@@ -86,3 +86,22 @@ mundo» disponible, no se elige nada. El borrador no cambia.
 Las Content Sharing Guidelines de TikTok (versión del 30 de noviembre de 2026)
 prohíben un valor por defecto en la privacidad y casillas premarcadas. El
 usuario lo decide sabiéndolo (2026-12-20).
+
+## Revisión 2026-12-23: redactar con revisión, frases solo de respaldo
+
+El usuario descartó que el texto fuera siempre frases pegadas (pueden salir
+cosas inconexas) y pidió volver a que lo redacte la IA sin que se detecte
+como tal. Cambia el orden de las vías:
+
+- El modelo **redacta** caption, X y post de LinkedIn reutilizando las frases
+  del vídeo (`huella.redactar`). El código revisa con reglas fijas (muletillas,
+  «no solo… sino», marketing hueco, gerundios de relleno, hashtags y
+  exclamaciones dentro del texto, ritmo uniforme, muro de texto, largo, y que
+  al menos `MIN_ANCLAJE` de sus trigramas estén en el vídeo) y se lo dice al
+  modelo hasta `REINTENTOS` veces. Rayas y emojis se quitan sin reintento.
+- Un campo que sigue sonando a IA tras los reintentos se sustituye por las
+  frases literales de este documento (la vía elegida el 2026-12-20), que pasa a
+  ser el respaldo, no un interruptor. Los campos que ya están bien se quedan.
+- Sin GPTZero: la revisión es local y determinista. Mide rasgos, no la
+  puntuación de un detector, así que no garantiza nada; el umbral
+  `MIN_ANCLAJE` está fijado a ojo con tres vídeos.

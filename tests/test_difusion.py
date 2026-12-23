@@ -14,7 +14,7 @@ from videopipeline.steps import PasoFallido
 from videopipeline.subtitles import Palabra
 
 HOY = date(2026, 11, 8)
-CLIENTE = lambda m, msgs, esq: {"bloques": [], "hashtags": ["#ia"]}
+CLIENTE = lambda m, msgs, esq: {"post": "hola", "bloques": [], "hashtags": ["#ia"]}
 
 
 def _nitida(i=0):
