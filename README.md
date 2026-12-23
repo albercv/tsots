@@ -132,13 +132,18 @@ SIN_DOCK=1 ./instalar.command     # without the Dock icon
      subtitles off the box still transcribes the video (the first time it may
      download the Whisper model) and re-encodes it; untick it to avoid that.
    - **SEO caption**: writes `name_limpio.md` with a title, caption and
-     the 5 hashtags that best describe what is said in the video. **Brand…** stores a text
-     about who you are, your tone and your call to action so the copy
-     sounds like you. Hashtags never come from it, only from what is said in
-     the video: fixed hashtags in the brand text are left out unless the
-     video mentions them. **Model** lists the Ollama models installed on your
-     Mac; the ones that do not fit in memory appear disabled and the
-     tooltip says why. The caption is written in the subtitle language.
+     the 5 hashtags that best describe what is said in the video. The caption
+     and the X post are **your own sentences, word for word**, taken from the
+     transcript: the model only picks them, it writes none. So they keep the
+     way you talk and any transcription mistakes (fix those with **Terms…**).
+     The model does write the title and the hashtags. **Brand…** stores two
+     texts: who you are and who you talk to (guides the title) and the
+     **closing**, pasted as written at the end of the caption and the
+     LinkedIn post (put your call to action there). Hashtags come only from
+     what is said in the video: fixed hashtags in the brand text are left out
+     unless the video mentions them. **Model** lists the Ollama models
+     installed on your Mac; the ones that do not fit in memory appear disabled
+     and the tooltip says why. The title is written in the subtitle language.
    - **Blog** and **LinkedIn** (two independent checkboxes in the SEO
      caption section): at the end, **Blog** prepares a folder for a blog
      article draft and **LinkedIn** a post with photos (see
@@ -273,8 +278,8 @@ before starting:
 
 What gets redone without you asking (the subtitles after cutting, an
 outdated vertical) uses the settings saved for that video: style,
-language, Whisper model and framing. The terms list and the brand context
-are always the current ones.
+language, Whisper model and framing. The terms list, the brand context and
+the closing are always the current ones.
 
 **Forget this video** deletes the record of the selected row (base, cleaned
 audio, transcript, tracking and the caption copy) and frees its space. It
@@ -340,9 +345,12 @@ video the app picks six sharp frames spread over the video (preferring ones
 with your whole face) from the version without subtitles and composes a
 cover with the short title.
 
-With **LinkedIn** it also asks the local model (Ollama) for a post of
-1,300 to 2,500 characters with 3 to 5 hashtags and up to three key ideas
-from the video, each as a short headline. Next to the video it leaves:
+With **LinkedIn** it also asks the local model (Ollama) to choose the
+sentences of the post: the text is literally what you say in the video, in
+paragraphs and up to 2,500 characters (a short video gives a short post),
+followed by the closing from **Brand…** and 3 to 5 hashtags. Separately it
+writes up to three key ideas, each as a short headline, for the cards. Next
+to the video it leaves:
 
 - `name_limpio.linkedin.md`: the text of the LinkedIn post.
 - `name_limpio.linkedin/`: the 4:5 cover, one 4:5 card per key idea, up
@@ -621,8 +629,13 @@ scheduled. To change the time, cancel and schedule again.
 **What TSOTS declares for you, and what you choose.** On your behalf,
 TSOTS tells YouTube that the video is not made for kids and the language
 it was processed in, and tells TikTok, YouTube, Instagram, X and Facebook that it is not AI-generated.
-On each direct TikTok post you choose who can see it, comments, duets,
-stitch and commercial content; none of that is remembered. If TikTok does
+A direct TikTok post starts with "Everyone" selected (if your account
+offers it) and comments, duets and stitch ticked (except the ones your
+account turns off); you can change them, as well as commercial content, and
+changes are not remembered. TikTok's
+[guidelines for posting apps](https://developers.tiktok.com/doc/content-sharing-guidelines)
+ask for those values not to be preselected: bear that in mind if you connect
+TSOTS to a TikTok app of your own. If TikTok does
 not let the account post at that moment, the error arrives on upload. Music
 you put in `~/TSOTS/musica` must be licensed for social networks (the music
 TSOTS synthesizes is fine). The paid-partnership label on Instagram and

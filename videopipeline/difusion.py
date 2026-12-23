@@ -79,7 +79,8 @@ def preparar(*, nombre: str, base: Path, video_blog: Path, final: Path,
              modelo: str, con_blog: bool = True, con_linkedin: bool = True,
              dir_blog: Path = DIR_BLOG, cliente=chat_json,
              detector=None, leer=None, hoy: date | None = None,
-             duracion: float | None = None, codificar=codificar_web) -> Resultado:
+             duracion: float | None = None, codificar=codificar_web,
+             cierre: str = "") -> Resultado:
     hoy = hoy or date.today()
     md, car = linkedin.rutas(final)
     if con_linkedin:
@@ -99,7 +100,7 @@ def preparar(*, nombre: str, base: Path, video_blog: Path, final: Path,
         if con_linkedin:
             texto, fallo = _post_linkedin(candidatos, portada, titulo, final, car,
                                           transcripcion, contexto_marca, modelo,
-                                          cliente, idioma)
+                                          cliente, idioma, cierre)
         destino = None
         if con_blog:
             destino = _carpeta_libre(dir_blog, f"{hoy:%Y-%m-%d}-{nombre}")
@@ -139,12 +140,14 @@ def preparar(*, nombre: str, base: Path, video_blog: Path, final: Path,
 
 def _post_linkedin(candidatos: list[Candidato], portada: Candidato, titulo: str,
                    final: Path, car: Path, transcripcion: str, contexto_marca: str,
-                   modelo: str, cliente, idioma: str) -> tuple[str | None, Exception | None]:
+                   modelo: str, cliente, idioma: str,
+                   cierre: str) -> tuple[str | None, Exception | None]:
     """Fotos y texto del post; (texto, fallo): sin texto las fotos quedan igual."""
     texto, ideas, fallo = None, [], None
     for _intento in range(2):  # a veces el modelo se embala; la segunda suele salir
         try:
-            texto, ideas = linkedin.generar(transcripcion, contexto_marca, modelo, cliente, idioma)
+            texto, ideas = linkedin.generar(transcripcion, contexto_marca, modelo, cliente,
+                                            idioma, cierre)
             fallo = None
             break
         except Exception as error:  # noqa: BLE001 — sin texto de LinkedIn el blog sigue

@@ -631,7 +631,7 @@ def ficha_con_base(tmp_path, monkeypatch):
         return 0
 
     def falso_caption(transcripcion, contexto_marca, modelo, cliente=None,
-                      idioma="es", terminos=()):
+                      idioma="es", terminos=(), cierre=""):
         e.captions.append(transcripcion)
         return Caption(titulo="T", caption="C", hashtags=["#a"],
                        palabras_clave=["k"])

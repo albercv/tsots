@@ -45,7 +45,7 @@ from videopipeline.redes.modelo import (
     ETIQUETAS_INSTAGRAM,
     ETIQUETAS_TIKTOK,
     ORDEN,
-    PRIVACIDADES_TIKTOK,
+    PRIVACIDAD_TIKTOK_INICIAL, PRIVACIDADES_TIKTOK,
     AjustesTikTok,
     Cuenta,
     ModoFacebook,
@@ -427,6 +427,7 @@ class DialogoPublicar(QDialog):
         self.casilla_stitch_tiktok = QCheckBox(_("Permitir stitch"))
         for casilla in (self.casilla_comentarios_tiktok, self.casilla_duos_tiktok,
                         self.casilla_stitch_tiktok):
+            casilla.setChecked(True)
             fila_interacciones.addWidget(casilla)
         fila_interacciones.addStretch(1)
         caja_tiktok.addLayout(fila_interacciones)
@@ -825,20 +826,22 @@ class DialogoPublicar(QDialog):
             for casilla, apagada in ((self.casilla_comentarios_tiktok, permisos.comentarios_off),
                                      (self.casilla_duos_tiktok, permisos.duos_off),
                                      (self.casilla_stitch_tiktok, permisos.stitch_off)):
-                if apagada:
-                    casilla.setChecked(False)
+                casilla.setChecked(not apagada)
                 casilla.setEnabled(not apagada)
                 casilla.setToolTip(_("Desactivado en tu cuenta de TikTok") if apagada else "")
         self._refrescar()
 
     def _poner_privacidades(self, privacidades: tuple[str, ...]) -> None:
-        """Las privacidades de la cuenta, tras «Elige…»: no hay ninguna por defecto."""
+        """Las privacidades de la cuenta, tras «Elige…». Sale elegida «Todo el mundo»
+        si la cuenta la ofrece: decisión de quien usa la app, contra las normas de
+        TikTok (ver la spec de cumplimiento)."""
         combo = self.combo_privacidad_tiktok
         combo.blockSignals(True)
         combo.clear()
         combo.addItem(_("Elige quién puede verlo…"), "")
         for valor in privacidades:
             combo.addItem(_(PRIVACIDADES_TIKTOK[valor]), valor)
+        combo.setCurrentIndex(max(0, combo.findData(PRIVACIDAD_TIKTOK_INICIAL)))
         combo.blockSignals(False)
         self._limitar_privacidad()
 

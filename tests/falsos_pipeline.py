@@ -126,8 +126,10 @@ def entorno_caption(entorno_subs, monkeypatch):
         return ServidorFalso()
 
     def falso_generar(transcripcion, contexto_marca, modelo, cliente=None,
-                      idioma="es", terminos=()):
+                      idioma="es", terminos=(), cierre=""):
         llamadas.append(f"generar:{modelo}:{contexto_marca}:{transcripcion}")
+        if cierre:
+            llamadas.append(f"cierre:{cierre}")
         if terminos:
             llamadas.append(f"terminos:{','.join(terminos)}")
         llamadas.append(f"idioma_caption:{idioma}")

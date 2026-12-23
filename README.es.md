@@ -136,13 +136,18 @@ SIN_DOCK=1 ./instalar.command     # sin icono en el Dock
      vez puede descargar el modelo Whisper) y lo recodifica; desmárcala para
      evitarlo.
    - **Caption SEO**: genera `nombre_limpio.md` con título, caption y
-     los 5 hashtags que mejor describen lo que se dice en el vídeo. **Marca…** guarda un
-     texto con quién eres, tu tono y tu llamada a la acción para que el
-     texto suene a ti. Los hashtags no salen de ahí, solo de lo que se dice
-     en el vídeo: aunque la marca pida hashtags fijos, no se ponen si el
-     vídeo no los menciona. **Modelo** lista los modelos de Ollama instalados en
-     tu Mac; los que no caben en memoria aparecen deshabilitados y el
-     tooltip dice por qué.
+     los 5 hashtags que mejor describen lo que se dice en el vídeo. El caption
+     y el post de X son **frases tuyas, literales**, sacadas de la
+     transcripción: el modelo solo las elige, no redacta. Así que arrastran tu
+     forma de hablar y las erratas de la transcripción (se corrigen con
+     **Términos…**). El título y los hashtags sí los escribe el modelo.
+     **Marca…** guarda dos textos: quién eres y a quién hablas (orienta el
+     título) y el **cierre**, que se pega tal cual al final del caption y del
+     post de LinkedIn (aquí va tu llamada a la acción). Los hashtags salen
+     solo de lo que se dice en el vídeo: aunque la marca pida hashtags fijos,
+     no se ponen si el vídeo no los menciona. **Modelo** lista los modelos de
+     Ollama instalados en tu Mac; los que no caben en memoria aparecen
+     deshabilitados y el tooltip dice por qué.
    - **Blog** y **LinkedIn** (dos casillas en la sección Caption SEO, una
      independiente de la otra): al terminar, **Blog** prepara una carpeta
      para el borrador de un artículo del blog y **LinkedIn** un post con
@@ -273,8 +278,8 @@ tiene algo de lo que marcaste, abre **Pasos ya hechos** antes de empezar:
 
 Los ajustes de lo que se rehace sin que lo pidas (los subtítulos tras
 recortar, un vertical desactualizado) son los guardados para ese vídeo:
-estilo, idioma, modelo de Whisper y encuadre. El glosario y el contexto de
-marca son siempre los de ahora.
+estilo, idioma, modelo de Whisper y encuadre. El glosario, el contexto de
+marca y el cierre son siempre los de ahora.
 
 **Olvidar este vídeo** borra la ficha de la fila seleccionada (base, audio
 limpio, transcripción, seguimiento y copia del caption) y libera su
@@ -338,9 +343,11 @@ terminar el vídeo la app elige seis fotogramas nítidos repartidos por el
 vídeo (mejor si se te ve la cara entera) de la versión sin subtítulos y
 compone una portada con el título corto.
 
-Con **LinkedIn** pide además al modelo local (Ollama) un post de 1300 a
-2500 caracteres con 3 a 5 hashtags y hasta tres ideas clave del vídeo,
-cada una como un titular corto. Junto al vídeo deja:
+Con **LinkedIn** pide además al modelo local (Ollama) que elija las frases
+del post: el texto es literalmente lo que dices en el vídeo, en párrafos y
+de hasta 2500 caracteres (un vídeo corto da un post corto), con el cierre de
+**Marca…** y 3 a 5 hashtags. Aparte escribe hasta tres ideas clave, cada una
+como un titular corto, para las tarjetas. Junto al vídeo deja:
 
 - `nombre_limpio.linkedin.md`: el texto del post de LinkedIn.
 - `nombre_limpio.linkedin/`: la portada 4:5, una tarjeta 4:5 por idea
@@ -621,8 +628,13 @@ programado. Para cambiar la fecha, cancela y vuelve a programar.
 **Qué declara TSOTS por ti y qué eliges tú.** En tu nombre, TSOTS dice a
 YouTube que el vídeo no es para niños y el idioma con el que se procesó, y
 dice a TikTok, YouTube, Instagram, X y Facebook que no está hecho con IA. En cada publicación
-directa de TikTok eliges quién puede verla, los comentarios, los dúos, el
-stitch y el contenido comercial; nada de eso se recuerda. Si TikTok no
+directa de TikTok salen ya elegidos «Todo el mundo» (si tu cuenta lo
+ofrece) y marcados los comentarios, los dúos y el stitch (salvo los que tu
+cuenta desactive); puedes cambiarlos, igual que el contenido comercial, y
+los cambios no se recuerdan. Las
+[normas de TikTok para apps que publican](https://developers.tiktok.com/doc/content-sharing-guidelines)
+piden que esos valores no vengan preseleccionados: si conectas TSOTS a una
+app tuya de TikTok, tenlo en cuenta. Si TikTok no
 deja publicar a la cuenta en ese momento, el error llega al subir. La
 música que pongas en `~/TSOTS/musica` debe tener licencia para redes (la
 que sintetiza TSOTS no da problema). La etiqueta de colaboración pagada de

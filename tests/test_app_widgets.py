@@ -222,6 +222,14 @@ def test_dialogo_marca_devuelve_texto(qtbot):
     assert d.texto() == "Soy Alberto"
 
 
+def test_dialogo_marca_devuelve_el_cierre(qtbot):
+    from app.widgets.dialogo_marca import DialogoMarca
+
+    d = DialogoMarca("m", cierre="  Sígueme.  ")
+    qtbot.addWidget(d)
+    assert (d.texto(), d.texto_cierre()) == ("m", "Sígueme.")
+
+
 def test_dialogo_marca_nombra_el_perfil(qtbot):
     from app.widgets.dialogo_marca import DialogoMarca
 

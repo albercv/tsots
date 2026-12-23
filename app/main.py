@@ -626,9 +626,11 @@ class VentanaPrincipal(QMainWindow):
 
     def _editar_marca(self) -> None:
         dialogo = DialogoMarca(self.ajustes.contexto_marca, self,
-                              perfil=self.ajustes.perfil_redes)
+                              perfil=self.ajustes.perfil_redes,
+                              cierre=self.ajustes.cierre)
         if dialogo.exec():
             self.ajustes.contexto_marca = dialogo.texto()
+            self.ajustes.cierre = dialogo.texto_cierre()
 
     def _editar_glosario(self) -> None:
         dialogo = DialogoGlosario(self.ajustes.glosario, self)
@@ -931,6 +933,7 @@ class VentanaPrincipal(QMainWindow):
         return PipelineConfig(
             video=trabajo.ruta, salida=self.ajustes.carpeta_salida,
             contexto_marca=self.ajustes.contexto_marca,
+            cierre=self.ajustes.cierre,
             glosario=self.ajustes.glosario,
             modelo_caption=self.ajustes.modelo_caption,
             idioma_ui=i18n.idioma_actual(),

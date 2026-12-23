@@ -300,6 +300,16 @@ def test_caption_con_subtitulos_reutiliza_transcripcion(
     assert all(e["total"] == 7 for e in eventos if "total" in e)  # 4 + 2 subs + 1
 
 
+def test_el_cierre_llega_al_caption(entorno_caption, tmp_path):
+    llamadas, video, base = entorno_caption
+    pipeline.run(
+        PipelineConfig(video=video, salida=tmp_path / "f.mp4", caption_seo=True,
+                       cierre="Fin."),
+        lambda e: None,
+    )
+    assert "cierre:Fin." in llamadas
+
+
 def test_caption_sin_subtitulos_transcribe(entorno_caption, tmp_path):
     llamadas, video, base = entorno_caption
     eventos: list[dict] = []

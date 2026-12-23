@@ -12,10 +12,10 @@ from videopipeline.i18n import _
 
 
 class DialogoMarca(QDialog):
-    """Texto libre que se añade al prompt del caption SEO."""
+    """Contexto de marca (va al prompt) y cierre fijo de las publicaciones."""
 
     def __init__(self, texto_inicial: str = "", parent=None,
-                 perfil: str = ""):
+                 perfil: str = "", cierre: str = ""):
         super().__init__(parent)
         self.setWindowTitle(
             _("Contexto de marca · perfil «{perfil}»").format(perfil=perfil)
@@ -24,9 +24,8 @@ class DialogoMarca(QDialog):
         layout = QVBoxLayout(self)
         ayuda = QLabel(
             _(
-                "Quién eres, a quién hablas, tono y llamada a la acción "
-                "habitual. Se envía al modelo con cada vídeo; los hashtags "
-                "salen solo de lo que se dice en el vídeo."
+                "Quién eres y a quién hablas. Se envía al modelo para el "
+                "título; los hashtags salen solo de lo que se dice en el vídeo."
             )
         )
         ayuda.setWordWrap(True)
@@ -36,10 +35,18 @@ class DialogoMarca(QDialog):
         self.editor.setPlaceholderText(
             _(
                 "Ej.: Soy Alberto, consultor de IA para pymes (Evolve2Digital). "
-                "Tono directo y cercano. CTA: sígueme para más."
+                "Tono directo y cercano."
             )
         )
         layout.addWidget(self.editor, 1)
+        ayuda_cierre = QLabel(
+            _("Cierre: se pega tal cual al final del caption y del post de LinkedIn.")
+        )
+        ayuda_cierre.setWordWrap(True)
+        layout.addWidget(ayuda_cierre)
+        self.editor_cierre = QPlainTextEdit()
+        self.editor_cierre.setPlainText(cierre)
+        layout.addWidget(self.editor_cierre, 1)
         botones = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
@@ -49,3 +56,6 @@ class DialogoMarca(QDialog):
 
     def texto(self) -> str:
         return self.editor.toPlainText().strip()
+
+    def texto_cierre(self) -> str:
+        return self.editor_cierre.toPlainText().strip()

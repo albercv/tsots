@@ -52,7 +52,10 @@ Upload-Post. Quiere:
 **Antiobjetivos** (sería un fracaso aunque funcionara)
 
 - Que TSOTS elija la privacidad de TikTok o marque los permisos por el
-  usuario.
+  usuario. **Revocado el 2026-12-20** por decisión del usuario: salen
+  elegidos «Todo el mundo», comentarios, dúos y stitch, sabiendo que las
+  normas de TikTok para apps que publican prohíben esos valores por
+  defecto.
 - Que una portada que no se pueda calcular o una miniatura que YouTube
   rechace impida publicar.
 - Que TSOTS diga que un vídeo no es comercial sin que el usuario lo haya
