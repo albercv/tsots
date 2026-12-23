@@ -133,10 +133,14 @@ SIN_DOCK=1 ./instalar.command     # without the Dock icon
      download the Whisper model) and re-encodes it; untick it to avoid that.
    - **SEO caption**: writes `name_limpio.md` with a title, caption and
      the 5 hashtags that best describe what is said in the video. The caption
-     and the X post are **your own sentences, word for word**, taken from the
-     transcript: the model only picks them, it writes none. So they keep the
-     way you talk and any transcription mistakes (fix those with **Terms…**).
-     The model does write the title and the hashtags. **Brand…** stores two
+     and the X post are written by the model with your own words: it reuses what
+     you say in the video, and the app checks the text for the tells of AI
+     writing (stock phrases, “not only… but”, filler, a uniform rhythm, little
+     taken from the video) and asks for it again up to twice. A part that
+     still sounds like AI is replaced by your own sentences, word for word.
+     So the text keeps the way you talk and any transcription mistakes (fix
+     those with **Terms…**). The title and the hashtags are always the
+     model's. No detector can promise a text passes as human: check yours. **Brand…** stores two
      texts: who you are and who you talk to (guides the title) and the
      **closing**, pasted as written at the end of the caption and the
      LinkedIn post (put your call to action there). Hashtags come only from
@@ -345,9 +349,10 @@ video the app picks six sharp frames spread over the video (preferring ones
 with your whole face) from the version without subtitles and composes a
 cover with the short title.
 
-With **LinkedIn** it also asks the local model (Ollama) to choose the
-sentences of the post: the text is literally what you say in the video, in
-paragraphs and up to 2,500 characters (a short video gives a short post),
+With **LinkedIn** it also asks the local model (Ollama) to write the post
+with your own words, checked and repeated like the caption (and with your
+own sentences if it still sounds like AI), in paragraphs and up to 2,500
+characters (a short video gives a short post),
 followed by the closing from **Brand…** and 3 to 5 hashtags. Separately it
 writes up to three key ideas, each as a short headline, for the cards. Next
 to the video it leaves:
