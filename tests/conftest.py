@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -12,6 +13,16 @@ from videopipeline.edicion import pantalla as _pantalla
 
 OCR_REAL = _pantalla.ocr_disponible
 AGENTE_REAL = _difusion.AGENTE  # el valor de producción, antes de la red de seguridad
+REAL_NETWORK_ENV = "TSOTS_REAL_NETWORK_TESTS"
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item):
+    """Los tests `lenta` suben vídeos con la cuenta real del usuario. Cualquier
+    `-m` sustituye al filtro de pytest.ini (`-m "not slow"` también los elige),
+    así que exigen además una variable de entorno explícita."""
+    if item.get_closest_marker("lenta") and os.environ.get(REAL_NETWORK_ENV) != "1":
+        pytest.skip(f"usa la cuenta real: solo corre con {REAL_NETWORK_ENV}=1")
 
 
 @pytest.fixture(scope="session")

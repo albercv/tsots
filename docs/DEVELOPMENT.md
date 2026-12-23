@@ -109,7 +109,7 @@ gh release create vX.Y.Z --title "vX.Y.Z" --notes "..."
 ## Tests
 
 ```bash
-QT_QPA_PLATFORM=offscreen .venv-clearvoice/bin/python -m pytest -m "not slow"
+QT_QPA_PLATFORM=offscreen .venv-clearvoice/bin/python -m pytest -m "not slow and not lenta"
 ```
 
 Add `-m slow` for the integration tests that load the real models (and
@@ -122,13 +122,19 @@ tests may only reach Hugging Face (Whisper model). Another autouse fixture
 makes every real modal dialog (`exec()`, the `QMessageBox`/`QFileDialog`/
 `QInputDialog` statics) raise instead of blocking the offscreen run forever;
 tests that need one replace it with `monkeypatch`. The only
-exception to the network rule is `-m lenta` (deselected by default in `pytest.ini`):
-`tests/test_redes_real.py` uploads a 5 s test video to **TikTok as a draft
-only**, using the key in the Keychain and the profile from Networks… (or
-`TSOTS_PERFIL_REDES`); it skips when there is no key.
+exception to the network rule is the `lenta` marker, for tests that use the
+real account: `tests/test_redes_real.py` uploads a 5 s test video to **TikTok
+as a draft only**, and `tests/test_redes_real_programar.py` schedules one 30
+days ahead and cancels it. Both use the key in the Keychain and the profile
+from Networks… (or `TSOTS_PERFIL_REDES`), and skip when there is no key.
+
+`pytest.ini` deselects them by default, but any `-m` on the command line
+replaces that filter (`-m "not slow"` selects them too). So `tests/conftest.py`
+also skips every `lenta` test unless `TSOTS_REAL_NETWORK_TESTS=1` is set. Set
+it only for that one command; never export it in your shell:
 
 ```bash
-QT_QPA_PLATFORM=offscreen .venv-clearvoice/bin/python -m pytest -m lenta tests/test_redes_real.py -s
+TSOTS_REAL_NETWORK_TESTS=1 QT_QPA_PLATFORM=offscreen .venv-clearvoice/bin/python -m pytest -m lenta tests/test_redes_real.py -s
 ```
 
 ## Claude Code

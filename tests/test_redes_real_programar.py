@@ -1,12 +1,13 @@
 """Prueba real de programar y cancelar. Nunca corre por defecto.
 
-    QT_QPA_PLATFORM=offscreen .venv-clearvoice/bin/python -m pytest -m lenta tests/test_redes_real_programar.py -s
+    TSOTS_REAL_NETWORK_TESTS=1 QT_QPA_PLATFORM=offscreen .venv-clearvoice/bin/python -m pytest -m lenta tests/test_redes_real_programar.py -s
 
 Usa la API key del Llavero y el perfil guardado en Redes… (o la variable
 TSOTS_PERFIL_REDES). Programa un vídeo de prueba de 5 s SOLO en TikTok, como
 borrador y para dentro de 30 días; comprueba que aparece en lo programado y lo
 cancela enseguida (también si algo falla a medias). No se publica nada y
-Upload-Post devuelve el crédito. Sin clave en el Llavero, se salta.
+Upload-Post devuelve el crédito. Sin TSOTS_REAL_NETWORK_TESTS=1 o sin clave
+en el Llavero, se salta.
 """
 from __future__ import annotations
 
