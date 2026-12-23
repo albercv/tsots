@@ -137,10 +137,15 @@ SIN_DOCK=1 ./instalar.command     # sin icono en el Dock
      evitarlo.
    - **Caption SEO**: genera `nombre_limpio.md` con título, caption y
      los 5 hashtags que mejor describen lo que se dice en el vídeo. El caption
-     y el post de X son **frases tuyas, literales**, sacadas de la
-     transcripción: el modelo solo las elige, no redacta. Así que arrastran tu
-     forma de hablar y las erratas de la transcripción (se corrigen con
-     **Términos…**). El título y los hashtags sí los escribe el modelo.
+     y el post de X los redacta el modelo con tus palabras: reutiliza lo que
+     dices en el vídeo, y la app revisa que el texto no tenga los rasgos de la
+     escritura de una IA (frases de plantilla, «no solo… sino», relleno, ritmo
+     uniforme, poco sacado del vídeo) y se lo pide otra vez hasta dos veces.
+     Lo que aun así suena a IA se sustituye por frases tuyas, literales. Así
+     que arrastra tu forma de hablar y las erratas de la transcripción (se
+     corrigen con **Términos…**). El título y los hashtags son siempre del
+     modelo. Ningún detector puede prometer que un texto pase por humano:
+     compruébalo con el tuyo.
      **Marca…** guarda dos textos: quién eres y a quién hablas (orienta el
      título) y el **cierre**, que se pega tal cual al final del caption y del
      post de LinkedIn (aquí va tu llamada a la acción). Los hashtags salen
@@ -343,9 +348,9 @@ terminar el vídeo la app elige seis fotogramas nítidos repartidos por el
 vídeo (mejor si se te ve la cara entera) de la versión sin subtítulos y
 compone una portada con el título corto.
 
-Con **LinkedIn** pide además al modelo local (Ollama) que elija las frases
-del post: el texto es literalmente lo que dices en el vídeo, en párrafos y
-de hasta 2500 caracteres (un vídeo corto da un post corto), con el cierre de
+Con **LinkedIn** pide además al modelo local (Ollama) que redacte el post
+con tus palabras, revisado y repetido como el caption (y con frases tuyas si
+aun así suena a IA), en párrafos y de hasta 2500 caracteres (un vídeo corto da un post corto), con el cierre de
 **Marca…** y 3 a 5 hashtags. Aparte escribe hasta tres ideas clave, cada una
 como un titular corto, para las tarjetas. Junto al vídeo deja:
 

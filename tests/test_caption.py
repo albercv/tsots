@@ -54,7 +54,7 @@ def test_construir_mensajes_idioma_ingles():
     m = cap.construir_mensajes("x", "", idioma="en")
     assert "hashtags" in m[0]["content"]
     assert "Respond only with JSON" in m[0]["content"]
-    assert "Transcript:\n0. x" == m[1]["content"]
+    assert "Transcript:\nx" == m[1]["content"]
 
 
 def test_construir_mensajes_idioma_ingles_con_marca():
@@ -65,7 +65,7 @@ def test_construir_mensajes_idioma_ingles_con_marca():
 
 def test_construir_mensajes_idioma_desconocido_usa_espanol():
     m = cap.construir_mensajes("x", "", idioma="fr")
-    assert "Transcripción:\n0. x" == m[1]["content"]
+    assert "Transcripción:\nx" == m[1]["content"]
 
 
 def test_esquema_pide_los_cinco_campos():
@@ -84,7 +84,7 @@ def test_generar_usa_cliente_y_devuelve_caption():
     assert isinstance(c, cap.Caption)
     assert c.titulo.startswith("Chat GPT Ads")
     assert llamadas[0][0] == "qwen3.5:9b"
-    assert llamadas[0][2] is cap.ESQUEMA
+    assert llamadas[0][2] is cap.ESQUEMA_REDACTADO
 
 
 def test_generar_normaliza_hashtags_y_titulo():
@@ -264,9 +264,17 @@ def test_generar_pasa_terminos_al_prompt():
 
 
 @pytest.mark.parametrize("idioma", ["es", "en"])
-def test_prompt_pide_bloques_y_no_redaccion(idioma):
-    system = cap.construir_mensajes("x", "", idioma=idioma)[0]["content"]
+def test_prompt_literal_pide_bloques_y_no_redaccion(idioma):
+    system = cap.construir_mensajes("x", "", idioma=idioma, literal=True)[0]["content"]
     assert "bloques_caption" in system and "bloques_x" in system
+
+
+@pytest.mark.parametrize("idioma, prohibido", [("es", "no solo… sino"),
+                                                ("en", "not just… but")])
+def test_prompt_redactado_ancla_en_el_video_y_prohibe_los_tics(idioma, prohibido):
+    system = cap.construir_mensajes("x", "", idioma=idioma)[0]["content"]
+    assert prohibido in system and "caption" in system and "post_x" in system
+    assert "bloques" not in system
 
 
 def test_post_x_deja_sitio_a_un_hashtag_en_los_280_de_x():
@@ -317,7 +325,7 @@ def test_video_de_una_sola_frase():
 
 @pytest.mark.parametrize("idioma", ["es", "en"])
 def test_el_modelo_recibe_las_frases_numeradas(idioma):
-    usuario = cap.construir_mensajes(T, "", idioma)[1]["content"]
+    usuario = cap.construir_mensajes(T, "", idioma, literal=True)[1]["content"]
     assert "0. Anthropic limita Opus." in usuario and "2. ¿Quién decide?" in usuario
 
 
@@ -395,3 +403,74 @@ def test_esquema_pide_palabras_clave_de_sobra_para_completar_hashtags():
     # Con vídeos cortos el modelo repite o propone genéricos; las palabras clave
     # son el repuesto.
     assert cap.ESQUEMA["properties"]["palabras_clave"]["minItems"] == cap.NUM_HASHTAGS + 1
+
+
+# --- redactado con revisión, y frases del vídeo si sigue sonando a IA ----------
+
+VIDEO = (
+    "Anthropic ha limitado Opus. Lo noté el martes, cuando una tarea que antes "
+    "tardaba diez minutos se fue a la hora y media. Nada. Así que probé con "
+    "otro modelo y fue como cambiar de coche."
+)
+BIEN = {"titulo": "T", "palabras_clave": ["opus"], "hashtags": ["#opus"],
+        "caption": "Anthropic ha limitado Opus. Lo noté el martes, cuando una "
+                   "tarea que antes tardaba diez minutos se fue a la hora y media.",
+        "post_x": "Anthropic ha limitado Opus. Nada."}
+CON_TIC = BIEN | {"caption": "Es importante destacar que Anthropic ha limitado Opus."}
+LITERAL = {"titulo": "T", "palabras_clave": ["opus"], "hashtags": ["#opus"],
+           "bloques_caption": [{"desde": 1, "hasta": 1}],
+           "bloques_x": [{"desde": 2, "hasta": 2}]}
+
+
+class Cliente:
+    def __init__(self, *respuestas):
+        self.respuestas = list(respuestas)
+        self.esquemas = []
+
+    def __call__(self, modelo, mensajes, esquema):
+        self.esquemas.append(esquema)
+        return self.respuestas.pop(0)
+
+
+def test_el_texto_redactado_que_no_suena_a_ia_se_usa_tal_cual():
+    cliente = Cliente(BIEN)
+    c = cap.generar(VIDEO, "", "m", cliente=cliente)
+    assert c.caption == BIEN["caption"] and c.post_x == BIEN["post_x"]
+    assert cliente.esquemas == [cap.ESQUEMA_REDACTADO]
+
+
+def test_el_cierre_se_pega_al_caption_redactado_y_no_al_x():
+    c = cap.generar(VIDEO, "", "m", cliente=Cliente(BIEN), cierre="Sígueme.")
+    assert c.caption == f"{BIEN['caption']}\n\nSígueme." and "Sígueme" not in c.post_x
+
+
+def test_si_suena_a_ia_reintenta_antes_de_rendirse():
+    cliente = Cliente(CON_TIC, BIEN)
+    c = cap.generar(VIDEO, "", "m", cliente=cliente)
+    assert c.caption == BIEN["caption"] and len(cliente.esquemas) == 2
+
+
+def test_si_sigue_sonando_a_ia_el_texto_son_frases_literales_del_video():
+    cliente = Cliente(CON_TIC, CON_TIC, CON_TIC, LITERAL)
+    c = cap.generar(VIDEO, "", "m", cliente=cliente)
+    assert cliente.esquemas[-1] is cap.ESQUEMA
+    assert c.caption.startswith("Lo noté el martes")
+
+
+def test_post_x_redactado_que_no_cabe_cuenta_como_fallo():
+    largo = BIEN | {"post_x": "Anthropic ha limitado Opus. " * 12}
+    cliente = Cliente(largo, largo, largo, LITERAL)
+    assert cap.generar(VIDEO, "", "m", cliente=cliente).post_x == "Nada."
+
+
+def test_si_solo_el_x_suena_a_ia_el_caption_redactado_se_conserva():
+    x_malo = BIEN | {"post_x": "Es importante destacar que Opus cambió."}
+    cliente = Cliente(x_malo, x_malo, x_malo, LITERAL)
+    c = cap.generar(VIDEO, "", "m", cliente=cliente)
+    assert c.caption == BIEN["caption"] and c.post_x == "Nada."
+
+
+def test_si_solo_el_caption_suena_a_ia_el_x_redactado_se_conserva():
+    cliente = Cliente(CON_TIC, CON_TIC, CON_TIC, LITERAL)
+    c = cap.generar(VIDEO, "", "m", cliente=cliente)
+    assert c.post_x == BIEN["post_x"] and c.caption.startswith("Lo noté el martes")

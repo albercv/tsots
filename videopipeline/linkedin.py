@@ -4,8 +4,10 @@ Junto al vídeo final `x_limpio.mp4` viven `x_limpio.linkedin.md` (el texto) y l
 carpeta `x_limpio.linkedin/` (las fotos). `generar` recibe el cliente inyectado
 para poder testearse sin servidor.
 
-El texto del post son frases literales del vídeo (`frases`): el modelo solo las
-elige. Los hashtags y los titulares de las tarjetas sí los escribe él.
+El modelo redacta el post con las palabras del vídeo y `huella` lo revisa: si
+suena a IA, se lo dice y lo repite. Si tras los reintentos sigue sonando a IA,
+el post son frases literales del vídeo (`frases`): el modelo solo las elige.
+Los hashtags y los titulares de las tarjetas los escribe siempre él.
 """
 from __future__ import annotations
 
@@ -14,8 +16,10 @@ from pathlib import Path
 from typing import Callable
 
 from .caption import (HASHTAGS_GENERICOS, MAX_PALABRAS, _normalizar_hashtag,
-                      es_de_la_marca)
+                      es_de_la_marca, recortar)
+from . import huella
 from .frases import ESQUEMA_BLOQUES, componer, numerar, partir
+from .huella import Campo
 from .i18n import _
 from .ollama import chat_json
 from .steps import PasoFallido
@@ -26,7 +30,65 @@ MAX_IDEAS = 3
 PALABRAS_IDEA = (3, 12)  # menos no dice nada; más no cabe grande en la tarjeta
 
 # Prompt del LLM: no es texto de interfaz (no se traduce con gettext).
-_SYSTEM_ES = (
+_SYSTEM_REDACTADO_ES = (
+    "Eres un experto en LinkedIn en español de España. Recibes la transcripción "
+    "de un vídeo. Escribe el post como habla su autor, no como un redactor.\n"
+    "- post: entre 600 y 1500 caracteres, de 3 a 6 párrafos cortos separados "
+    "por una línea en blanco. El primero engancha con algo que dice el vídeo. "
+    "Sin hashtags, emojis ni listas con flechas.\n"
+    "- hashtags: entre 3 y 5, relevantes al tema, que irán al final del post. "
+    "Solo sobre los temas de la transcripción: ni nombres de marca, canal o "
+    "empresa ni hashtags fijos, aunque el contexto de marca los pida.\n"
+    "- ideas: 3 ideas clave del vídeo, cada una un titular corto (de 4 a 10 "
+    "palabras) que se entienda solo, sin leer el post, para ponerlo sobre una "
+    "imagen. Sin hashtags ni emojis. No nombres productos, modelos, versiones, "
+    "empresas ni cifras que no aparezcan literalmente en la transcripción: si la "
+    "transcripción no lo nombra, no lo nombres.\n"
+    "Cómo escribir el post (obligatorio):\n"
+    "- Reutiliza las frases del vídeo casi tal cual: al menos la mitad del texto "
+    "tiene que salir de lo que dice el autor, con sus mismas palabras y giros. "
+    "Solo recorta o une para que se entienda.\n"
+    "- Frases concretas, con los datos y ejemplos del vídeo. Mezcla frases muy "
+    "cortas con otras largas.\n"
+    "- Prohibido: rayas (—), emojis, «no solo… sino», «no se trata de», "
+    "muletillas como «es importante destacar», «en el mundo actual», «hoy en "
+    "día», «sin lugar a dudas» o «en definitiva», adjetivos vacíos (potente, "
+    "innovador, revolucionario, integral), gerundios de relleno («…permitiendo…», "
+    "«…garantizando…»), moralejas, cierres solemnes y más de una exclamación.\n"
+    "No inventes datos que no estén en la transcripción. Responde solo JSON "
+    'con el esquema {"post": str, "hashtags": [str], "ideas": [str]}.'
+)
+
+_SYSTEM_REDACTADO_EN = (
+    "You are a LinkedIn expert. You receive a video transcript. Write the post "
+    "the way its author talks, not like a copywriter.\n"
+    "- post: 600 to 1500 characters, 3 to 6 short paragraphs separated by a "
+    "blank line. The first one hooks with something the video says. No "
+    "hashtags, emojis or arrow lists.\n"
+    "- hashtags: 3 to 5, relevant to the topic, to be placed at the end. Only "
+    "about the topics of the transcript: no brand, channel or company names "
+    "and no fixed hashtags, even if the brand context asks for them.\n"
+    "- ideas: 3 key ideas from the video, each a short headline (4 to 10 "
+    "words) that stands on its own, without reading the post, to be placed on "
+    "an image. No hashtags or emojis. Do not name products, models, versions, "
+    "companies or figures that do not appear literally in the transcript: if "
+    "the transcript doesn't name it, don't name it.\n"
+    "How to write the post (mandatory):\n"
+    "- Reuse the video's sentences almost as they are: at least half of the "
+    "text must come from what the author says, in their own words and turns of "
+    "phrase. Only trim or join them so it makes sense.\n"
+    "- Concrete sentences, with the video's facts and examples. Mix very short "
+    "sentences with long ones.\n"
+    "- Forbidden: em dashes (—), emojis, \"not just… but\", filler like \"it's "
+    "important to note\", \"in today's world\" or \"in conclusion\", empty "
+    "adjectives (powerful, innovative, revolutionary, seamless), filler "
+    "participles (\"…allowing…\", \"…ensuring…\"), morals, solemn closings and "
+    "more than one exclamation mark.\n"
+    "Do not invent data that isn't in the transcript. Respond only with JSON "
+    'with the schema {"post": str, "hashtags": [str], "ideas": [str]}.'
+)
+
+_SYSTEM_LITERAL_ES = (
     "Eres un experto en LinkedIn en español de España. Recibes la transcripción "
     "de un vídeo en frases numeradas. No redactas el post: eliges qué frases lo "
     "forman.\n"
@@ -47,7 +109,7 @@ _SYSTEM_ES = (
     '"hashtags": [str], "ideas": [str]}.'
 )
 
-_SYSTEM_EN = (
+_SYSTEM_LITERAL_EN = (
     "You are a LinkedIn expert. You receive a video transcript as numbered "
     "sentences. You do not write the post: you choose which sentences make it "
     "up.\n"
@@ -79,10 +141,24 @@ ESQUEMA: dict = {
 }
 
 
+# Cuando el post redactado sigue sonando a IA tras los reintentos.
+ESQUEMA_REDACTADO: dict = {
+    "type": "object",
+    "properties": {
+        "post": {"type": "string"},
+        "hashtags": {"type": "array", "items": {"type": "string"}},
+        "ideas": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["post", "hashtags", "ideas"],
+}
+
+
 def construir_mensajes(transcripcion: str, contexto_marca: str,
-                       idioma: str) -> list[dict]:
+                       idioma: str, literal: bool = False) -> list[dict]:
+    """`literal`: el modelo solo elige frases numeradas; si no, redacta."""
     ingles = idioma == "en"
-    system = _SYSTEM_EN if ingles else _SYSTEM_ES
+    system = ((_SYSTEM_LITERAL_EN if ingles else _SYSTEM_LITERAL_ES) if literal
+              else (_SYSTEM_REDACTADO_EN if ingles else _SYSTEM_REDACTADO_ES))
     if contexto_marca.strip():
         if ingles:
             system += ("\n\nBrand context (who is speaking; it does not decide "
@@ -91,10 +167,11 @@ def construir_mensajes(transcripcion: str, contexto_marca: str,
             system += ("\n\nContexto de marca (quién habla; no decide los "
                        f"hashtags):\n{contexto_marca.strip()}")
     etiqueta = "Transcript" if ingles else "Transcripción"
+    cuerpo = (numerar(partir(transcripcion, MAX_PALABRAS)) if literal
+              else recortar(transcripcion))
     return [
         {"role": "system", "content": system},
-        {"role": "user",
-         "content": f"{etiqueta}:\n{numerar(partir(transcripcion, MAX_PALABRAS))}"},
+        {"role": "user", "content": f"{etiqueta}:\n{cuerpo}"},
     ]
 
 
@@ -116,13 +193,23 @@ def generar(transcripcion: str, contexto_marca: str, modelo: str,
             idioma: str = "es", cierre: str = "") -> tuple[str, list[str]]:
     """(texto del post con hashtags, ideas clave para las tarjetas). `cierre` se
     pega tal cual tras las frases."""
-    frases = partir(transcripcion, MAX_PALABRAS)
-    if not frases:
+    if not partir(transcripcion, MAX_PALABRAS):
         raise PasoFallido(
             _("La transcripción está vacía; no hay texto para el caption")
         )
-    datos = cliente(modelo, construir_mensajes(transcripcion, contexto_marca, idioma),
-                    ESQUEMA)
+    cierre = cierre.strip()
+    hueco = MAX_CARACTERES - (len(cierre) + 2 if cierre else 0)
+    datos, suena_a_ia = huella.redactar(
+        cliente, modelo, construir_mensajes(transcripcion, contexto_marca, idioma),
+        ESQUEMA_REDACTADO, (Campo("post", hueco),), transcripcion, idioma)
+    if suena_a_ia:
+        # Sigue sonando a IA: el post son frases del vídeo, que las dijo una persona.
+        datos = cliente(modelo, construir_mensajes(transcripcion, contexto_marca,
+                                                   idioma, literal=True), ESQUEMA)
+        cuerpo = componer(partir(transcripcion, MAX_PALABRAS), datos.get("bloques"),
+                          lambda t: len(t) <= hueco)
+    else:
+        cuerpo = datos["post"]
     hashtags = datos.get("hashtags")
     if not isinstance(hashtags, list):
         raise PasoFallido(
@@ -130,9 +217,6 @@ def generar(transcripcion: str, contexto_marca: str, modelo: str,
               "incorrectos"),
             detalle=json.dumps(datos, ensure_ascii=False)[:2000],
         )
-    cierre = cierre.strip()
-    hueco = MAX_CARACTERES - (len(cierre) + 2 if cierre else 0)
-    cuerpo = componer(frases, datos.get("bloques"), lambda t: len(t) <= hueco)
     elegidos: list[str] = []
     for h in map(_normalizar_hashtag, map(str, hashtags)):
         if (h and h not in elegidos and h not in HASHTAGS_GENERICOS

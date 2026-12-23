@@ -1,7 +1,8 @@
 import pytest
 
 from videopipeline.linkedin import (
-    ESQUEMA, MAX_CARACTERES, construir_mensajes, escribir, generar, leer, rutas,
+    ESQUEMA, ESQUEMA_REDACTADO, MAX_CARACTERES, construir_mensajes, escribir, generar,
+    leer, rutas,
 )
 from videopipeline.steps import PasoFallido
 
@@ -48,10 +49,18 @@ def test_respuesta_invalida_falla():
 
 
 @pytest.mark.parametrize("idioma", ["es", "en"])
-def test_prompt_pide_bloques_sobre_frases_numeradas(idioma):
-    system, usuario = (m["content"] for m in construir_mensajes(T, "marca X", idioma))
+def test_prompt_literal_pide_bloques_sobre_frases_numeradas(idioma):
+    system, usuario = (m["content"] for m in
+                       construir_mensajes(T, "marca X", idioma, literal=True))
     assert "bloques" in system and "marca X" in system
     assert "0. Gancho claro." in usuario
+
+
+@pytest.mark.parametrize("idioma", ["es", "en"])
+def test_prompt_redactado_pide_post_con_las_palabras_del_video(idioma):
+    system, usuario = (m["content"] for m in construir_mensajes(T, "marca X", idioma))
+    assert '"post"' in system and "bloques" not in system and "marca X" in system
+    assert usuario.endswith(T)
 
 
 def test_rutas_junto_al_final(tmp_path):
@@ -142,3 +151,54 @@ def test_prompt_pide_solo_los_hashtags_del_video():
                                 ("en", "even if the brand context asks for them")):
         system = construir_mensajes("t", MARCA_CON_FIJOS, idioma)[0]["content"]
         assert instruccion in system and MARCA_CON_FIJOS in system
+
+
+# --- redactado con revisión, y frases del vídeo si sigue sonando a IA ----------
+
+VIDEO = (
+    "Anthropic ha limitado Opus. Lo noté el martes, cuando una tarea que antes "
+    "tardaba diez minutos se fue a la hora y media. Nada. Así que probé con "
+    "otro modelo y fue como cambiar de coche."
+)
+BIEN = {"post": "Anthropic ha limitado Opus.\n\nLo noté el martes, cuando una "
+                "tarea que antes tardaba diez minutos se fue a la hora y media.",
+        "hashtags": ["#opus"], "ideas": []}
+CON_TIC = BIEN | {"post": "Es importante destacar que Anthropic ha limitado Opus."}
+LITERAL = {"bloques": [{"desde": 2, "hasta": 3}], "hashtags": ["#opus"], "ideas": []}
+
+
+class Cliente:
+    def __init__(self, *respuestas):
+        self.respuestas = list(respuestas)
+        self.esquemas = []
+
+    def __call__(self, modelo, mensajes, esquema):
+        self.esquemas.append(esquema)
+        return self.respuestas.pop(0)
+
+
+def test_el_post_redactado_que_no_suena_a_ia_se_usa_con_cierre_y_hashtags():
+    cliente = Cliente(BIEN)
+    texto, _ideas = generar(VIDEO, "", "m", cliente=cliente, cierre="Sígueme.")
+    assert texto == f"{BIEN['post']}\n\nSígueme.\n\n#opus"
+    assert cliente.esquemas == [ESQUEMA_REDACTADO]
+
+
+def test_si_suena_a_ia_reintenta_antes_de_rendirse():
+    cliente = Cliente(CON_TIC, BIEN)
+    assert generar(VIDEO, "", "m", cliente=cliente)[0].startswith("Anthropic ha")
+    assert len(cliente.esquemas) == 2
+
+
+def test_si_sigue_sonando_a_ia_el_post_son_frases_literales_del_video():
+    cliente = Cliente(CON_TIC, CON_TIC, CON_TIC, LITERAL)
+    texto, _ = generar(VIDEO, "", "m", cliente=cliente)
+    assert texto == "Nada. Así que probé con otro modelo y fue como cambiar de coche.\n\n#opus"
+    assert cliente.esquemas[-1] is ESQUEMA
+
+
+def test_post_redactado_que_no_cabe_con_el_cierre_cuenta_como_fallo():
+    largo = BIEN | {"post": "Anthropic ha limitado Opus. " * 90}
+    cliente = Cliente(largo, largo, largo, LITERAL)
+    texto, _ = generar(VIDEO, "", "m", cliente=cliente, cierre="x" * 200)
+    assert cliente.esquemas[-1] is ESQUEMA and len(texto) <= MAX_CARACTERES
