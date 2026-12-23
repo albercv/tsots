@@ -4,8 +4,18 @@ from pathlib import Path
 
 import pytest
 
-from videopipeline.preview import extraer_frame, renderizar_preview
+from videopipeline import i18n
+from videopipeline.preview import _palabras_ejemplo, extraer_frame, renderizar_preview
 from videopipeline.steps import PasoFallido
+
+
+@pytest.mark.parametrize(("idioma", "esperado"), [
+    ("es", "Así se ven tus subtítulos"),
+    ("en", "This is how your subtitles look"),
+])
+def test_idioma_del_texto_de_ejemplo(idioma, esperado):
+    i18n.instalar(idioma)
+    assert [p.texto for p in _palabras_ejemplo()] == esperado.split()
 
 
 def test_extraer_frame(video_sintetico, tmp_path):

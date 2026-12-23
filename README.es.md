@@ -125,7 +125,7 @@ SIN_DOCK=1 ./instalar.command     # sin icono en el Dock
      verde, Impacto, amarillo, minimalista, caja negra y caja blanca),
      posición, tamaño, idioma y tamaño del modelo Whisper. La pestaña
      **Previsualización** te enseña cómo quedan sobre un fotograma real del
-     vídeo seleccionado.
+     vídeo seleccionado, con texto de ejemplo en el idioma de la aplicación.
    - **Título al inicio** (casilla de la sección Subtítulos, activada por
      defecto): 3 a 5 palabras clave del vídeo, grandes y arriba, durante sus
      5 primeros segundos. Las escribe Ollama, con el mismo modelo del caption,

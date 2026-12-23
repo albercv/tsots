@@ -217,6 +217,9 @@ msgstr ""
 "Drop videos here\n"
 "(or click to browse)"
 
+msgid "Así se ven tus subtítulos"
+msgstr "This is how your subtitles look"
+
 msgid ""
 "Audio que se conserva antes y después de cada tramo con voz para no cortar palabras. Por defecto 0.2s.\n"
 "Una pausa solo se corta si dura más de 2 × margen + 0,2 s, y de una pausa cortada queda más o menos 2 × margen.\n"
