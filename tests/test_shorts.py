@@ -1808,6 +1808,55 @@ def test_seleccionar_todos_cortos_sin_candidatos(monkeypatch):
     assert {c.descarte for c in sel.candidatos} == {"tema_corto"}
 
 
+def _juez_con_marca(monkeypatch, con, sin):
+    """`systemone` falso: una nota si la pregunta lleva la marca y otra si no."""
+    llamadas = []
+
+    def systemone(juez, texto, preguntas, **kw):
+        con_marca = "MI MARCA" in preguntas["publico"]["instructions"]
+        llamadas.append(con_marca)
+        return _tev1(0.9, con if con_marca else sin)
+
+    monkeypatch.setattr(shorts, "systemone", systemone)
+    return llamadas
+
+
+UN_TEMA = {"temas": [{"frase_inicio": 1, "titulo": "uno", "sigue_al_anterior": False},
+                     {"frase_inicio": 9, "titulo": "corto", "sigue_al_anterior": False}]}
+
+
+def test_seleccionar_ajeno_a_la_marca_se_puntua_sin_ella(monkeypatch):
+    _selec_falsa(monkeypatch, UN_TEMA, {"candidatos": []})
+    llamadas = _juez_con_marca(monkeypatch, con=1.5, sin=2.5)
+    avisos = []
+    sel = shorts.seleccionar(_frases_de(11, 10), 600.0, "m", on_aviso=avisos.append,
+                             marca="MI MARCA")
+    assert [(c.titulo, c.interes) for c in sel.elegidos] == [("uno", 2.5)]
+    assert llamadas == [True, False]
+    assert len(avisos) == 1 and "contexto de marca" in avisos[0]
+    assert {c.titulo: c.descarte for c in sel.candidatos}["corto"] == "tema_corto"
+
+
+def test_seleccionar_con_alguno_de_la_marca_no_repuntua(monkeypatch):
+    _selec_falsa(monkeypatch, UN_TEMA, {"candidatos": []})
+    llamadas = _juez_con_marca(monkeypatch, con=2.1, sin=4.0)
+    avisos = []
+    sel = shorts.seleccionar(_frases_de(11, 10), 600.0, "m", on_aviso=avisos.append,
+                             marca="MI MARCA")
+    assert [c.interes for c in sel.elegidos] == [2.1]
+    assert llamadas == [True] and avisos == []
+
+
+def test_seleccionar_flojo_tambien_sin_marca_no_avisa_de_la_marca(monkeypatch):
+    _selec_falsa(monkeypatch, UN_TEMA, {"candidatos": []})
+    llamadas = _juez_con_marca(monkeypatch, con=1.0, sin=1.9)
+    avisos = []
+    sel = shorts.seleccionar(_frases_de(11, 10), 600.0, "m", on_aviso=avisos.append,
+                             marca="MI MARCA")
+    assert sel.elegidos == [] and avisos == []
+    assert llamadas == [True, False]
+
+
 def test_listar_lee_shorts_json_v1(tmp_path):
     carpeta = tmp_path / "shorts"
     carpeta.mkdir()

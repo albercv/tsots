@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: The Silence of the Shorts\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 09:02+0100\n"
+"POT-Creation-Date: 2026-12-24 18:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2071,6 +2071,9 @@ msgid "Short {n} de {total}"
 msgstr ""
 
 msgid "Shorts"
+msgstr ""
+
+msgid "Shorts elegidos sin tener en cuenta tu contexto de marca: con él no pasaba ninguno."
 msgstr ""
 
 msgid "Shorts: elige cuáles y cuándo"

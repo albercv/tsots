@@ -723,6 +723,18 @@ def seleccionar(
             vistos.add((c.frase_inicio, c.frase_fin))
         juez = puntuar(candidatos, frases, on_aviso, avance_notas, marca)
         elegidos = elegir(candidatos, maximo_shorts(duracion), duracion)
+        flojos = [c for c in candidatos if c.descarte == "flojo"]
+        if marca.strip() and flojos and not elegidos:
+            # Un vídeo de otro tema suspende entero por la pregunta del público de
+            # la marca: segunda vuelta para el público del propio vídeo.
+            for c in flojos:
+                c.descarte = ""
+            # Si falta algún juez, ya se avisó en la primera vuelta.
+            juez = puntuar(flojos, frases, lambda _texto: None, avance_notas)
+            elegidos = elegir(flojos, maximo_shorts(duracion), duracion)
+            if elegidos:
+                on_aviso(_("Shorts elegidos sin tener en cuenta tu contexto de marca: "
+                           "con él no pasaba ninguno."))
     finally:
         descargar(modelo)
     return Seleccion(temas, candidatos, elegidos, juez)
