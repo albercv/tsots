@@ -153,6 +153,8 @@ class VentanaPrincipal(QMainWindow):
         self.vista_cola = QListView()
         self.vista_cola.setModel(self.modelo_cola)
         self.vista_cola.setItemDelegate(DelegadoCola(self.vista_cola))
+        self.vista_cola.setWordWrap(True)  # los avisos se leen enteros
+        self.vista_cola.setResizeMode(QListView.ResizeMode.Adjust)
         self.vista_cola.doubleClicked.connect(self._abrir_resultado)
         self.etiqueta_cola = QLabel(_("Cola"))
         columna_izquierda.addWidget(self.etiqueta_cola)

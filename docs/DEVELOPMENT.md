@@ -502,6 +502,10 @@ shorts when processing**, **Create shorts** button).
    (2) and stand-alone probability `< UMBRAL_INDEPENDIENTE` (0.3), sorts
    best first, skips anything sharing a sentence with a chosen one, and
    keeps at most `max`.
+   If there is a brand context and nothing is chosen, the ones dropped for
+   low interest are scored again without it, for the video's own audience,
+   and a warning says so: a video off the brand's topic fails the audience
+   question on every clip.
 7. Each chosen short gets its title (`generar_titulo` on the text of its
    stretch, with `idioma_subs` and `modelo_caption`, while Ollama is still
    up; if it returns `None` the candidate's own title is used). It is
