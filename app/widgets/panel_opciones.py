@@ -195,7 +195,7 @@ AYUDAS = {
         N_("Divertido: ritmo ágil, zooms y emojis.\n"
            "Formal: sobrio, sin adornos.\n"
            "Académico: claro y didáctico, con rótulos de apoyo.\n"
-           "Claude (Haiku) edita cada short en segundo plano al acabar el "
+           "Claude (Sonnet) edita cada short en segundo plano al acabar el "
            "lote, con la cuenta que tengas iniciada en `claude`."),
     ),
 }
@@ -491,6 +491,12 @@ class PanelOpciones(QWidget):
                   "verticales al procesarlos."))
         # También es el estilo de «Editar con Claude…»: no depende de la casilla.
         self.combo_estilo_shorts.setEnabled(self._claude_disponible)
+        self.check_musica_shorts = QCheckBox(_("Música de fondo"))
+        self.check_musica_shorts.setToolTip(
+            sin_claude if not self._claude_disponible else
+            _("Añade música de fondo a los vídeos editados con Claude: tus pistas "
+              "de ~/TSOTS/musica o, sin ellas, una sintetizada."))
+        self.check_musica_shorts.setEnabled(self._claude_disponible)
         self.boton_pixabay = QPushButton(_("Pixabay…"))
         self.boton_pixabay.setToolTip(
             sin_claude if not self._claude_disponible else
@@ -538,6 +544,7 @@ class PanelOpciones(QWidget):
         form_shorts.addRow(self.check_editar_claude)
         form_shorts.addRow(
             self._etiqueta(_("Estilo:"), "combo_estilo_shorts"), fila_estilo)
+        form_shorts.addRow(self.check_musica_shorts)
         form_shorts.addRow(self.check_shorts_al_procesar)
         # Fila propia, como «Términos…»: junto al combo ensancharía la columna.
         form_shorts.addRow("", self.boton_crear_shorts)
@@ -836,6 +843,7 @@ class PanelOpciones(QWidget):
             "shorts_al_procesar": self.check_shorts_al_procesar.isChecked(),
             "shorts_editar": self.check_editar_claude.isChecked(),
             "shorts_estilo": self.combo_estilo_shorts.currentData(),
+            "shorts_musica": self.check_musica_shorts.isChecked(),
         }
 
     def cargar(self, valores: dict) -> None:
@@ -921,6 +929,7 @@ class PanelOpciones(QWidget):
         indice = self.combo_estilo_shorts.findData(valores.get("shorts_estilo", "divertido"))
         if indice >= 0:
             self.combo_estilo_shorts.setCurrentIndex(indice)
+        self.check_musica_shorts.setChecked(_como_bool(valores.get("shorts_musica"), False))
         # Como el vertical, «al procesar» es ocasional: nunca se restaura.
         self.check_shorts_al_procesar.setChecked(False)
         self._actualizar_pasos()

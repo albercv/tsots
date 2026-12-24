@@ -897,6 +897,9 @@ def test_datos_shorts_llevan_edicion(qtbot, tmp_path, monkeypatch):
     ventana.panel.check_shorts_banner.setChecked(True)
     datos = ventana._datos_shorts("x")
     assert (datos["editar"], datos["estilo"], datos["banner"]) == (True, "formal", str(banner))
+    assert datos["musica"] is False
+    ventana.panel.check_musica_shorts.setChecked(True)
+    assert ventana._datos_shorts("x")["musica"] is True
     # Casilla y ruta sobreviven a los ajustes reales (QSettings) y a otra sesión.
     ventana._guardar_panel()
     guardado = ventana.ajustes.cargar_panel()
@@ -1925,7 +1928,7 @@ def test_crear_shorts_lanza_un_trabajo_de_shorts(qtbot, tmp_path, monkeypatch):
     assert fila == 0
     assert datos["shorts"] == {
         "ficha": ficha.id, "subtitulos": False, "encuadre": "barras",
-        "editar": False, "estilo": "divertido", "banner": None}
+        "editar": False, "estilo": "divertido", "musica": False, "banner": None}
     assert "reproceso" not in datos
     assert ventana._procesando
     guardado = ventana.ajustes.cargar_panel()
@@ -2037,7 +2040,7 @@ def test_procesar_con_shorts_al_procesar_los_anade(
             assert datos["shorts"] == {
                 "ficha": ventana.modelo_cola.trabajo(fila).ficha_id,
                 "subtitulos": False, "encuadre": "central",
-                "editar": False, "estilo": "divertido", "banner": None}
+                "editar": False, "estilo": "divertido", "musica": False, "banner": None}
         else:
             assert "shorts" not in datos
 

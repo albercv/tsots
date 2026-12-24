@@ -19,20 +19,9 @@ def test_emoji_disponible():
     assert not emojis.disponible("\U000E0001")
 
 
-def test_frames_emoji_pop():
-    frames = list(emojis.frames_emoji("🍉", 1.0, 540, 960, 200, 30))
-    assert len(frames) == 30
-    assert frames[0].size == (1080, 1920)
-    b0 = frames[0].getbbox()
-    assert b0 is None or max(b0[2] - b0[0], b0[3] - b0[1]) < 40
-    b = frames[9].getbbox()
-    assert b[2] - b[0] >= 200 * 0.9
-
-
-def test_vineta_bordes():
-    f = list(emojis.frames_vineta(1.0, 30))[3]
-    a = np.asarray(f)[..., 3]
-    assert a[0, 0] > a[960, 540] == 0
+def test_imagen_emoji():
+    im = emojis.imagen("🍉", 200)
+    assert im.size == (200, 200) and im.getchannel("A").getextrema()[1] == 255
 
 
 def test_pista_sfx(tmp_path):

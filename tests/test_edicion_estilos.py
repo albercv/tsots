@@ -25,18 +25,17 @@ def test_densidades_de_la_tabla():
     assert cargar("academico").densidad_max == 0.2
 
 
-def test_academico_musica_suave_y_sin_zoom():
+def test_academico_musica_suave():
     e = cargar("academico")
     assert (e.musica["db"], e.musica["progresion"]) == (-24, "tranquila")
-    assert e.zoom_max == 0 and e.zoom_lento == 0
 
 
-def test_titulo_en_todos_y_formal_sin_zoom_de_golpe():
+def test_los_sobrios_van_mas_despacio():
+    assert [i for i in IDS if cargar(i).sobrio] == ["formal", "academico"]
+    assert cargar("divertido").ritmo[1] < cargar("formal").ritmo[1] < cargar("academico").ritmo[1]
+
+
+def test_todos_admiten_los_recursos_que_explican():
     for i in IDS:
-        assert "titulo" in cargar(i).tipos
-    assert "zoom" not in cargar("formal").tipos
-
-
-def test_estilos_admiten_tipos_nuevos():
-    for i in IDS:
-        assert {"senalar", "lupa", "broll", "icono", "dato"} <= set(cargar(i).tipos)
+        assert {"titulo", "frase", "etiqueta", "contador", "dato", "comparar", "zoom", "senalar", "lupa", "broll",
+                "icono"} <= set(cargar(i).tipos)

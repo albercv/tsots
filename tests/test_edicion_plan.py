@@ -9,7 +9,7 @@ from videopipeline.subtitles import Palabra
 
 PAL = [Palabra("Hola", 1.0, 1.4), Palabra("melón,", 31.76, 32.1), Palabra("llama", 53.36, 53.7), Palabra("fin", 58.0, 58.3)]
 ZONAS = {"contenido": [0, 1920], "subtitulos": [1400, 1700], "titulo": None,
-         "franja_zoom": [660, 1260], "graficos_hasta": 600}
+         "graficos_hasta": 600}
 DIV = estilos.cargar("divertido")
 FOR = estilos.cargar("formal")
 
@@ -99,11 +99,9 @@ def test_zoom():
     z = lambda a, b: Momento("zoom", t0=a, t1=b)
     assert val([z(10, 14)])[1] == []
     assert val([z(10, 14), z(12, 16)])[1]
-    assert val([z(10, 14)], zonas={**ZONAS, "franja_zoom": None})[1]
     assert val([z(14, 10)])[1]
     assert val([z(10, 10.5)])[1]
     assert val([z(10, 17)])[1]
-    assert val([z(10, 14)], estilo=FOR)[1]
 
 
 def test_final():
@@ -144,7 +142,7 @@ def _trabajo(tmp_path, momentos):
 def test_cli(tmp_path, capsys):
     _trabajo(tmp_path, [{"tipo": "comenta", "t": 31.76, "palabra": "melón", "pregunta": "¿Melón o sandía?"}])
     assert validar_plan.main([str(tmp_path)]) == 0
-    assert capsys.readouterr().out.strip() == "OK"
+    assert capsys.readouterr().out.startswith("OK\n")
     assert json.loads((tmp_path / "plan.validado.json").read_text())["momentos"][0]["t"] == 31.76
     (tmp_path / "plan.json").write_text(json.dumps({"momentos": [{"tipo": "golpe", "t": 5, "palabra": "nada"}]}))
     assert validar_plan.main([str(tmp_path)]) == 1
@@ -210,20 +208,17 @@ def test_broll_requiere_clave_y_busqueda():
         assert val2([b(malo)])[1], malo
 
 
-def test_broll_ventana_sin_hueco_es_error():
+def test_broll_comparte_pantalla_con_lo_que_se_ensena():
     b = Momento("broll", t=31.76, palabra="melón", buscar="person typing")
-    llena = [Muestra(t / 2, (Deteccion("Pantalla llena", (100, 130, 800, 460), 0.98),)) for t in range(0, 130)]
-    errs = val2([b], pantalla=llena)[1]
-    assert len(errs) == 1 and "casi toda la pantalla" in errs[0] and "t=31.76" in errs[0]
-    assert val2([b])[1] == []  # texto con hueco: ventana
-    assert val2([b], pantalla=[])[1] == []  # sin texto: tapa
-    assert val2([b], pantalla=None)[1] == []
+    assert val2([b])[0].momentos[0].mitad is True  # hay texto en pantalla: no se tapa la demo
+    assert val2([b], pantalla=[])[0].momentos[0].mitad is False
+    assert val2([b], pantalla=None)[0].momentos[0].mitad is False
 
 
 def test_broll_maximo_por_duracion():
     ms = [Momento("broll", t=t, palabra=p, buscar="person typing") for t, p in ((1.0, "hola"), (20.0, "diez"), (31.76, "melón"))]
-    assert any("B-roll" in e for e in val2(ms, dur=30.0)[1])
-    assert not any("B-roll" in e for e in val2(ms[:2], dur=30.0)[1])
+    assert any("B-roll" in e for e in val2(ms, dur=20.0)[1])
+    assert not any("B-roll" in e for e in val2(ms[:2], dur=20.0)[1])
 
 
 def test_broll_no_coincide_con_nada_visual():
@@ -233,7 +228,8 @@ def test_broll_no_coincide_con_nada_visual():
     for o in otros:
         assert val2([b, o])[1], o.tipo
     assert val2([b], final={"texto": ["FIN"], "check": False}, dur=33.0)[1]
-    assert val2([b, Momento("transicion", t=32.5)])[1] == []
+    assert val2([b, Momento("transicion", t=32.5)])[1]  # los dos cambian la imagen entera
+    assert val2([b, Momento("transicion", t=35.5)])[1] == []
 
 
 def test_icono_desconocido_sugiere_parecidos():
@@ -266,18 +262,10 @@ def test_icono_lateral_como_emoji():
     assert val2([ic, et(31.76, palabra="melón")])[1] == []
 
 
-def test_senalar_no_coincide_con_zoom():
+def test_la_camara_sigue_lo_senalado_pero_no_dos_ordenes_a_la_vez():
     z = Momento("zoom", t0=30.0, t1=34.0)
-    assert val2([sen(), z])[1]
-    assert val2([sen()])[1] == []
-    assert val2([sen()], zonas={**ZONAS, "franja_zoom": None})[1] == []
-    ultimo = Momento("senalar", t=58.0, palabra="fin", pantalla="revision")  # zoom lento automático
-    assert val2([ultimo])[1]
-    assert val2([ultimo], zonas={**ZONAS, "franja_zoom": None})[1] == []
-
-
-def test_senalar_inicio_con_zoom_lento():
-    assert val2([Momento("senalar", t=1.0, palabra="hola", pantalla="revision")])[1]
+    assert val2([sen(), z])[1] == []
+    assert val2([sen(tipo="lupa"), z])[1]
 
 
 def test_sugerencia_etiqueta_en_pantalla():
@@ -315,19 +303,6 @@ def test_error_pantalla_lista_coincidencias_cercanas():
     assert errs and "'llama'" in errs[0] and "'hola'" not in errs[0]
 
 
-ANCHA = [Muestra(t / 2, (Deteccion("Revisión de las fichas de la empresa", (100, 800, 800, 80), 0.98),))
-         for t in range(0, 130)]
-
-
-def test_lupa_texto_demasiado_ancho():
-    lupa = lambda p: Momento("lupa", t=31.76, palabra="melón", pantalla=p)
-    _, errs = val2([lupa("Revisión de las fichas de la empresa")], pantalla=ANCHA)
-    assert errs and "demasiado ancho para la lupa" in errs[0]
-    assert val2([lupa("Revisión")], pantalla=ANCHA)[1] == []  # un fragmento corto sí cabe
-    assert val2([Momento("senalar", t=31.76, palabra="melón", pantalla="Revisión de las fichas de la empresa")],
-                pantalla=ANCHA)[1] == []
-
-
 def test_sugerencia_no_con_texto_diminuto_ni_ya_senalado():
     x = [Muestra(t / 2, (Deteccion("X", (100, 800, 20, 20), 0.9),)) for t in range(0, 130)]
     assert P.sugerencias(Plan([et(31.76, texto=("EXTRA",), palabra="melón")]), x) == []
@@ -335,14 +310,10 @@ def test_sugerencia_no_con_texto_diminuto_ni_ya_senalado():
     assert P.sugerencias(Plan([et(31.76, texto=("REVISIÓN",), palabra="melón"), sen(t=50.0)]), PANT)
 
 
-def test_zoom_no_empieza_antes_del_titulo_si_solapa_la_franja():
+def test_con_el_titulo_puesto_solo_zoom_y_golpe():
     z = {**ZONAS, "titulo": {"y": [442, 695], "hasta": 5.0}}
-    _, errs = val([Momento("zoom", t0=2.0, t1=4.0)], zonas=z)
-    assert errs and "5" in errs[0] and "zoom" in errs[0]
-    assert val([Momento("zoom", t0=5.0, t1=7.0)], zonas=z)[1] == []
-    # Sin solape (encuadre central, titulo por encima de la franja) no hay restricción.
-    z = {**ZONAS, "titulo": {"y": [442, 600], "hasta": 5.0}}
     assert val([Momento("zoom", t0=2.0, t1=4.0)], zonas=z)[1] == []
+    assert val([Momento("golpe", t=1.0, palabra="hola")], zonas=z)[1] == []
 
 
 def test_error_solo_si_se_habla_de_un_error():
@@ -453,3 +424,65 @@ def test_permitidos_incluye_comenta():
     errs = P.validar(Plan([Momento("emoji", t=31.76, palabra="melón", emoji="🍉"), com()]),
                      PAL, ZONAS, FOR, 60.0, cta=True)[1]
     assert any("permitidos:" in e and "comenta" in e.split("permitidos:")[1] for e in errs)
+
+
+# ---- frase, comparar y la cámara ----
+HABLA = [Palabra(x, 10 + 0.4 * i, 10.3 + 0.4 * i) for i, x in enumerate("nadie lee la letra de Antrhopic nunca jamás".split())]
+
+
+def fr(texto, **kw):
+    return Momento("frase", t=10.0, palabra="nadie", texto=texto, **kw)
+
+
+def valf(m, **kw):
+    return P.validar(Plan([m]), HABLA, ZONAS, DIV, 60.0, cta=False, **kw)
+
+
+def test_frase_guarda_cuando_se_dice_cada_palabra():
+    plan, errs = valf(fr("Nadie lee la letra", resalta="letra"))
+    m = plan.momentos[0]
+    assert errs == [] and m.tiempos == [10.0, 10.4, 10.8, 11.2]
+    assert m.t1 == pytest.approx(11.5 + P.COLA_FRASE) and P.fin_de(m) == m.t1
+
+
+def test_frase_corrige_un_nombre_mal_transcrito():
+    assert valf(fr("nadie lee la letra de Anthropic"))[1] == []
+
+
+@pytest.mark.parametrize("m", [fr("nadie"), fr("nadie mira la letra"), fr(["nadie", "lee"]), fr("nadie lee", resalta="melón"),
+                               fr("nadie lee la letra de Antrhopic nunca jamás más")])
+def test_frase_mala(m):
+    assert valf(m)[1]
+
+
+def test_frase_que_tarda_demasiado():
+    lentas = [Palabra(x, 10 + 3 * i, 10.5 + 3 * i) for i, x in enumerate(("nadie", "lee", "nada"))]
+    errs = P.validar(Plan([fr("nadie lee nada")]), lentas, ZONAS, DIV, 60.0, cta=False)[1]
+    assert errs and "6.5" not in errs[0] and "7.0 s" in errs[0]
+
+
+def test_comparar():
+    c = lambda **kw: Momento("comparar", t=31.76, palabra="melón", **{"izquierda": "A mano", "derecha": "Con IA", **kw})
+    assert val([c()])[1] == [] and val([c(gana="derecha")])[1] == []
+    for mal in ({"derecha": None}, {"izquierda": "x" * 19}, {"gana": "ninguna"}):
+        assert val([c(**mal)])[1], mal
+
+
+def test_sin_base_limpia_no_hay_camara():
+    for m in (Momento("zoom", t0=10, t1=12), fr("nadie lee la letra")):
+        errs = valf(m, camara=False)[1]
+        assert len(errs) == 1 and "subtítulos quemados" in errs[0]
+
+
+def test_sugerencia_hueco_largo():
+    plan = Plan([Momento("golpe", t=10.0, palabra="x")])
+    sug = P.sugerencias(plan, None, ZONAS, DIV, 30.0)
+    assert len(sug) == 2 and "0.0 y el 10.0" in sug[0]
+    assert P.sugerencias(plan, None, ZONAS, FOR, 30.0) == []  # en los sobrios se respira
+
+
+def test_leer_rechaza_tipos_equivocados(tmp_path):
+    for extra in ({"mitad": "sí"}, {"izquierda": 3}, {"resalta": ["a"]}):
+        (tmp_path / "plan.json").write_text(json.dumps({"momentos": [{"tipo": "comparar", "t": 1, **extra}]}))
+        with pytest.raises(ValueError):
+            P.leer(tmp_path / "plan.json")

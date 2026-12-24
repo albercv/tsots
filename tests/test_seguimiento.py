@@ -21,6 +21,7 @@ from videopipeline.seguimiento import (
     posiciones_recorte,
     preparar_seguimiento,
     recortar_comandos,
+    recortar_ordenes,
     suavizar,
 )
 from videopipeline.steps import PasoFallido
@@ -303,3 +304,9 @@ def test_recortar_comandos_sin_ordenes_antes_usa_la_primera():
 
 def test_recortar_comandos_sin_caras():
     assert recortar_comandos("", 3, 9) == ("", None)
+
+
+def test_recortar_ordenes_da_los_mismos_cambios_como_numeros():
+    texto = "0.000 crop@v x 10;\n5.000 crop@v x 20;\n12.000 crop@v x 30;\n20.000 crop@v x 40;\n"
+    assert recortar_ordenes(texto, 6, 15) == [(0.0, 20), (6.0, 30)]
+    assert recortar_ordenes("", 3, 9) == []

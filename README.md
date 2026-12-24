@@ -396,8 +396,8 @@ never stops the video: it is saved anyway, with a warning.
 ## Edit shorts and vertical videos with Claude
 
 Claude can edit each short, or a video's own final when it is vertical
-1080×1920: on-screen labels, counters, emojis, transitions, zooms and
-sounds, in the style you choose. The untouched original stays where it is.
+1080×1920: camera moves, giant phrases, comparisons, lists, B-roll, emojis,
+transitions and sounds, in the style you choose. The untouched original stays where it is.
 
 - In the Shorts panel tick **Edit with Claude** and pick a **Style**
   (Fun / Formal / Academic). It is one setting for the whole batch of
@@ -424,16 +424,16 @@ sounds, in the style you choose. The untouched original stays where it is.
 - One job per short (or video) is queued in `~/TSOTS/edicion/pendientes/`. When the
   processing queue ends (and when the app opens) TSOTS launches
   `lanzador/edicion/procesar_pendientes.sh`. It runs `claude -p --model
-  claude-haiku-5-5` once per job, one after another, with a 1200 s limit
-  per job (`TSOTS_EDICION_LIMITE`). Haiku only decides the moments; labels,
-  counters, emojis, transitions, zooms and sounds come from code, and the
-  code renders. The result is checked and saved as
+  claude-sonnet-5-6` once per job, one after another, with a 1200 s limit
+  per job (`TSOTS_EDICION_LIMITE`). Claude only decides the moments, looks at
+  contact sheets of the result and corrects its plan; everything on screen
+  comes from code, and the code renders. The result is checked and saved as
   `NN - title.editado.mp4` next to the original; for a video, it is
   `<final>.editado.mp4` next to the final (the clean final is never
-  touched). A 112 s short took about 2-3 minutes.
+  touched). Shorts of 60-75 s took 3-4 minutes each.
 - **Progress in the queue:** under the video's row (also for a video's own edit) a bar shows how many
   shorts are done, which step the current one is in (preparing, Claude
-  decides, validating, rendering, checking) and the estimated time left,
+  decides, validating, checking, rendering) and the estimated time left,
   based on how long the finished ones took. When the batch ends it shows how
   many were edited and how many failed; hover the row to see which.
 - **Red cross and transitions:** the ❌ with the error buzzer only shows when
@@ -444,12 +444,17 @@ sounds, in the style you choose. The untouched original stays where it is.
 - **Calls to action:** every edited short carries three animated calls to
   action: like, comment (with a question about the most controversial
   moment) and Follow.
-- **Explanatory visuals:** besides labels and counters, Claude can point at
-  text that already shows on screen (a circle, arrow or underline), blow up a
-  small piece of text in a magnifier card, cover or sit beside the footage
-  with free Pixabay B-roll (full-screen "cover" mode when nothing is written
-  on screen, "window" mode otherwise), add icons for abstract ideas and show
-  data cards for numbers it hears. It picks the best one for each moment.
+- **Camera:** each short is rebuilt from the clean video, without subtitles,
+  so the camera can go from a wide shot to a close-up of whoever is speaking,
+  move aside for a graphic and go back, and the subtitles stay sharp on top.
+  If the processed video is no longer there or was processed again after the
+  short was made (or the video is loose), the finished short is edited as it is: no camera moves, giant phrases or
+  magnified text.
+- **Visuals:** Claude picks the best one for each moment: giant phrases that
+  appear word by word, "this vs that" comparisons, lists that fill up,
+  animated figures, labels, titles behind the speaker's head, icons, emojis,
+  text on screen pointed at (circle, arrow or underline) or magnified, and free
+  Pixabay B-roll, full screen or on the top half with the speaker below.
   - **Pixabay key (free):** for B-roll, click the **Pixabay…** button in the
     settings and paste your key (sign in and copy it at
     https://pixabay.com/api/docs/). Pixabay content is free to use, commercial
@@ -459,11 +464,12 @@ sounds, in the style you choose. The untouched original stays where it is.
     `requirements.txt`). If you are updating from an earlier version, run
     `instalar.command` again (or `pip install -r requirements.txt` in the
     app's environment, `.venv-clearvoice`) to install it. Without it the
-    screen is not read and Claude cannot point at text or magnify it. If
-    Vision does not answer within 30 s, that short is edited without screen
-    reading instead of stalling the queue.
+    screen is not read, Claude cannot point at text or magnify it, and the
+    camera does not know where the faces are. If Vision does not answer within
+    30 s, that short is edited without it instead of stalling the queue.
   - **B-roll credits:** the clips used are saved in the job's `broll.json`.
-- **Background music:** put royalty-free tracks in
+- **Background music:** off by default; turn it on with the **Background
+  music** box in the Shorts section. Put royalty-free tracks in
   `~/TSOTS/musica/divertido/`, `formal/` and `academico/` (mp3, wav, m4a,
   aac, flac or ogg). Each short takes the next track of its style in turn, so
   two shorts in a row never share a track, looped or trimmed to the short's
