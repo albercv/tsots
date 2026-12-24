@@ -222,21 +222,24 @@ def escribir_comandos(
     ruta.write_text("\n".join(lineas) + "\n", encoding="utf-8")
 
 
-def recortar_comandos(texto: str, inicio: float, fin: float) -> tuple[str, int | None]:
-    """Las órdenes de un ``cara.cmd`` que caen en (inicio, fin), desplazadas.
-
-    Delante va la x vigente en ``inicio`` (la de la última orden anterior, o la
-    primera si no hay ninguna) en el instante 0. Devuelve ``(texto, x0)``; sin
-    órdenes (sin caras), ``("", None)``.
-    """
+def recortar_ordenes(texto: str, inicio: float, fin: float) -> list[tuple[float, int]]:
+    """(segundo, x) de las órdenes de un ``cara.cmd`` que caen en (inicio, fin),
+    desplazadas. Delante va, en el instante 0, la x vigente en ``inicio`` (la de
+    la última orden anterior, o la primera si no hay ninguna)."""
     ordenes = [
         (float(t), int(x))
         for t, x in re.findall(r"^(\S+) crop@v x (\d+);$", texto, re.MULTILINE)
     ]
     if not ordenes:
-        return "", None
+        return []
     x0 = next((x for t, x in reversed(ordenes) if t <= inicio), ordenes[0][1])
-    lineas = [f"0.000 crop@v x {x0};"] + [
-        f"{t - inicio:.3f} crop@v x {x};" for t, x in ordenes if inicio < t < fin
-    ]
-    return "\n".join(lineas) + "\n", x0
+    return [(0.0, x0)] + [(round(t - inicio, 3), x) for t, x in ordenes if inicio < t < fin]
+
+
+def recortar_comandos(texto: str, inicio: float, fin: float) -> tuple[str, int | None]:
+    """Lo mismo como ``cara.cmd`` nuevo y su x inicial; sin órdenes (sin
+    caras), ``("", None)``."""
+    ordenes = recortar_ordenes(texto, inicio, fin)
+    if not ordenes:
+        return "", None
+    return "".join(f"{t:.3f} crop@v x {x};\n" for t, x in ordenes), ordenes[0][1]

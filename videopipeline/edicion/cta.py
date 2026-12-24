@@ -1,17 +1,15 @@
-"""Llamadas a la acción (me gusta, comenta, sigue) de los shorts: fotogramas RGBA 1080x1920, hueco y sonidos."""
+"""Llamadas a la acción (me gusta, comenta, sigue) de los shorts: dibujo, hueco y sonidos."""
 import math
 from functools import lru_cache
-from typing import Iterator
 
 from PIL import Image, ImageDraw, ImageFilter
 
-from videopipeline.edicion.emojis import _ease_out_back, _imagen
+from videopipeline.edicion.emojis import imagen
 from videopipeline.edicion.estilos import Paleta
-from videopipeline.edicion.graficos import _codepoints, _fuente_iconos
-from videopipeline.edicion.rotulos import _ease_out_cubic, _fuente, _tam_texto
+from videopipeline.edicion.lienzo import acotar as _clamp, codigos_iconos, frenada, fuente, fuente_iconos
 from videopipeline.edicion.sonidos import EventoSfx
 
-W, H = 1080, 1920
+W, ALTO = 1080, 1000  # la mano entra desde CY + 330
 TIPOS_CTA = ("megusta", "comenta", "sigue")
 DURACION_CTA = 3.3
 DURACION_CTA_TXT = f"{DURACION_CTA:g}".replace(".", ",")  # «3,3» en los mensajes
@@ -32,13 +30,23 @@ _BOTON = {"megusta": ("favorite_border", "favorite", "Me gusta"),
           "sigue": ("person_add", "check", "Sígueme")}
 
 
-def _clamp(x: float) -> float:
-    return max(0.0, min(1.0, x))
+def _ease_out_back(t, s=1.7):
+    t -= 1
+    return 1 + (s + 1) * t ** 3 + s * t ** 2
+
+
+def _fuente(paleta: Paleta, tam: int):
+    return fuente(paleta.fuente[0], tam, paleta.fuente[1])
+
+
+def _tam_texto(f, texto: str) -> tuple[int, int]:
+    bb = f.getbbox(texto)
+    return bb[2] - bb[0], bb[3] - bb[1]
 
 
 @lru_cache(maxsize=1)
 def _mano() -> Image.Image:
-    return _imagen("👆", 150)
+    return imagen("👆", 150)
 
 
 def _boton(tipo: str, pulsado: bool, paleta: Paleta) -> Image.Image:
@@ -52,8 +60,8 @@ def _boton(tipo: str, pulsado: bool, paleta: Paleta) -> Image.Image:
     capa = capa.filter(ImageFilter.GaussianBlur(10))  # sombra
     d = ImageDraw.Draw(capa)
     d.rounded_rectangle([20, 20, 20 + ancho, 20 + alto], radius=34, fill=(*fondo, 255))
-    glifo = chr(int(_codepoints()[ico1 if pulsado else ico0], 16))
-    d.text((90, 20 + alto / 2), glifo, font=_fuente_iconos(76), fill=(*tinta_icono, 255), anchor="mm")
+    glifo = codigos_iconos()[ico1 if pulsado else ico0]
+    d.text((90, 20 + alto / 2), glifo, font=fuente_iconos(76), fill=(*tinta_icono, 255), anchor="mm")
     bb = f.getbbox(texto)
     d.text((140, 20 + alto / 2 - (bb[1] + bb[3]) / 2), texto, font=f, fill=(*tinta, 255))
     return capa
@@ -102,32 +110,37 @@ def _pegar(img: Image.Image, capa: Image.Image, escala: float, cx: float, cy: fl
     img.alpha_composite(capa, (int(cx - capa.width / 2), int(cy - capa.height / 2)))
 
 
-def frames_cta(tipo: str, burbuja: str, dur: float, paleta: Paleta, fps: int) -> Iterator[Image.Image]:
+class Dibujo:
     """Botón que baja, una mano lo pulsa en PULSA, aparece la burbuja y todo se desvanece al final."""
-    botones = [_boton(tipo, p, paleta) for p in (False, True)]
-    bur, mano = _burbuja(burbuja, paleta), _mano()
-    for i in range(int(round(dur * fps))):
-        ts = i / fps
-        out = _clamp((dur - ts) / 0.25)
+
+    def __init__(self, tipo: str, burbuja: str, dur: float, paleta: Paleta):
+        self.dur = dur
+        self.botones = [_boton(tipo, p, paleta) for p in (False, True)]
+        self.burbuja, self.mano = _burbuja(burbuja, paleta), _mano()
+
+    def en(self, ts: float) -> Image.Image:
+        """La capa (W × ALTO, desde arriba del todo) en el segundo `ts`."""
+        out = _clamp((self.dur - ts) / 0.25)
         cy = CY - int((1 - _ease_out_back(_clamp(ts / 0.4))) * 260)
         hundido = PULSA - 0.06 <= ts < PULSA + 0.1
         rebote = (ts - PULSA - 0.1) / 0.25
         escala = 0.92 if hundido else 1 + 0.08 * math.sin(math.pi * rebote) if 0 < rebote < 1 else 1  # se hunde y rebota
-        img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        _pegar(img, botones[ts >= PULSA], escala, 540, cy, _clamp(ts / 0.15) * out)
+        img = Image.new("RGBA", (W, ALTO), (0, 0, 0, 0))
+        _pegar(img, self.botones[ts >= PULSA], escala, 540, cy, _clamp(ts / 0.15) * out)
         if 0.3 <= ts <= PULSA + 0.6:  # la mano entra desde la derecha y abajo, pulsa y se va
-            e = _ease_out_cubic(_clamp((ts - 0.3) / (PULSA - 0.35)))
+            e = frenada((ts - 0.3) / (PULSA - 0.35))
             vuelta = _clamp((ts - PULSA - 0.15) / 0.45)
             mx = 1150 - (1150 - 640) * e + 200 * vuelta
             my = (CY + 330) - (CY + 330 - (cy + 40)) * e + 200 * vuelta
-            m = mano
+            m = self.mano
             if vuelta > 0:
-                m = mano.copy()
+                m = m.copy()
                 m.putalpha(m.getchannel("A").point(lambda v: int(v * (1 - vuelta))))
             img.alpha_composite(m, (int(mx - m.width / 2), int(my - 20 + (14 if hundido else 0))))
         if ts > PULSA + 0.1:
-            _pegar(img, bur, _ease_out_back(_clamp((ts - PULSA - 0.1) / 0.3)), 540, _PUNTA - bur.height / 2, out)
-        yield img
+            _pegar(img, self.burbuja, _ease_out_back(_clamp((ts - PULSA - 0.1) / 0.3)), 540,
+                   _PUNTA - self.burbuja.height / 2, out)
+        return img
 
 
 def hueco_megusta(ocupados: list[tuple[float, float]], dur: float, desde: float) -> float | None:

@@ -22,6 +22,7 @@ from .caption import Caption, leer_md, texto_plano
 from .config import ENCUADRES, PipelineConfig
 from .edicion import entregar, estilos
 from .edicion import zonas as zonas_edicion
+from .edicion.fuente import Montaje
 from .ficha import HORIZONTAL, TRANSCRIPCION, VERTICAL, Ficha, _escribir_json
 from .i18n import _
 from .ollama import asegurar_servidor, chat_json, descargar, systemone
@@ -31,7 +32,7 @@ from .reproceso import _Pasada, ejecutar
 from .reproceso_plan import (
     Accion, Plan, _base_vale, _subs_bloqueados, _vale, seguimiento_vale,
 )
-from .seguimiento import recortar_comandos
+from .seguimiento import recortar_comandos, recortar_ordenes
 from .steps import PasoFallido, duracion_video, resolucion_video
 from .subtitles import Palabra, agrupar, generar_srt
 from .titulo import generar_titulo
@@ -1040,8 +1041,8 @@ def crear(ficha: Ficha, config: PipelineConfig, opciones: OpcionesShorts,
         _escribir_json(carpeta / "shorts.json", {**datos, "archivos": nuevos})
         if opciones.editar:
             try:  # editar es un extra: nunca hace fallar la creación
-                _encolar_edicion(carpeta, nombre, config, opciones, pasada.base,
-                                 [(stem, tramos[stem], c.titulo_video)
+                _encolar_edicion(carpeta, ficha, config, opciones, pasada,
+                                 [(stem, tramos[stem], c.titulo_video, c.inicio, c.fin)
                                   for c, stem in zip(elegidos, nombres)])
             except Exception as error:  # noqa: BLE001
                 log.warning("No se pudieron encolar los shorts para edición: %s", error)
@@ -1054,22 +1055,35 @@ def crear(ficha: Ficha, config: PipelineConfig, opciones: OpcionesShorts,
     return Resultado(carpeta, len(elegidos))
 
 
-def _encolar_edicion(carpeta: Path, nombre: str, config: PipelineConfig,
-                     opciones: OpcionesShorts, base: Path,
-                     cortes: list[tuple[str, list[Palabra], str]]) -> list[Path]:
+def _ordenes_cara(ficha: Ficha, linea: str, encuadre: str) -> str | None:
+    """El `cara.cmd` de la base entera, si el encuadre lo usa y está al día."""
+    if encuadre != "cara" or not seguimiento_vale(ficha, linea):
+        return None
+    return ficha.ruta("cara.cmd").read_text(encoding="utf-8")
+
+
+def _encolar_edicion(carpeta: Path, ficha: Ficha, config: PipelineConfig,
+                     opciones: OpcionesShorts, pasada: _Pasada,
+                     cortes: list[tuple[str, list[Palabra], str, float, float]]) -> list[Path]:
     """Un trabajo de «Editar con Claude» por short (`stem`, sus palabras, su
-    título quemado), con las zonas de los subtítulos de los shorts, no los del
-    vídeo principal."""
-    resolucion = resolucion_video(base)
+    título quemado y su tramo de la base), con las zonas de los subtítulos de
+    los shorts, no los del vídeo principal."""
+    resolucion = resolucion_video(pasada.base)
+    cara = _ordenes_cara(ficha, pasada.linea, opciones.encuadre)
     config_shorts = replace(config, subtitulos=opciones.subtitulos)
     zonas = {stem: zonas_edicion.calcular(config_shorts, opciones.encuadre, resolucion,
                                           con_titulo=bool(titulo), banner=opciones.banner)
-             for stem, _palabras, titulo in cortes}
-    return edicion.encolar(carpeta, nombre, [stem for stem, *_resto in cortes],
-                           {stem: palabras for stem, palabras, _titulo in cortes},
+             for stem, _palabras, titulo, _inicio, _fin in cortes}
+    montajes = {stem: Montaje(pasada.base, inicio, opciones.encuadre, config,
+                              palabras if opciones.subtitulos else [], titulo,
+                              recortar_ordenes(cara, inicio, fin) if cara else [],
+                              opciones.banner)
+                for stem, palabras, titulo, inicio, fin in cortes}
+    return edicion.encolar(carpeta, ficha.nombre, [stem for stem, *_resto in cortes],
+                           {stem: palabras for stem, palabras, *_resto in cortes},
                            opciones.estilo, zonas, config.idioma_subs, opciones.encuadre,
                            dir_edicion=edicion.DIR_EDICION, marca=config.contexto_marca,
-                           musica=opciones.musica)
+                           musica=opciones.musica, montajes=montajes)
 
 
 def _ya_en_cola(archivo: Path) -> bool:
@@ -1120,10 +1134,10 @@ def editar_existentes(ficha: Ficha, config: PipelineConfig,
         if _ya_en_cola(carpeta / c["archivo"]):
             continue  # ya espera su edición (p. ej. un doble clic)
         cortes.append((stem, tramo_palabras(palabras, float(c["inicio"]), float(c["fin"])),
-                       c.get("titulo_video") or ""))
+                       c.get("titulo_video") or "", float(c["inicio"]), float(c["fin"])))
     if not cortes:
         return 0
-    return len(_encolar_edicion(carpeta, ficha.nombre, config, opciones, pasada.base, cortes))
+    return len(_encolar_edicion(carpeta, ficha, config, opciones, pasada, cortes))
 
 
 def es_final_vertical(ficha: Ficha) -> bool:
@@ -1181,8 +1195,16 @@ def editar_video(ficha: Ficha, config: PipelineConfig, opciones: OpcionesShorts)
     zonas = zonas_edicion.calcular(config_video, encuadre, resolucion,
                                    con_titulo=bool(ajustes.get("titulo")))
     idioma = subs.get("idioma") or config.idioma_subs
+    duracion = duracion_video(final)
+    montajes = {}
+    # Con otra línea de tiempo (una salida antigua), la base no cuadra con el final.
+    if not _subs_bloqueados(ficha) and _base_vale(ficha) and abs(duracion_video(pasada.base) - duracion) < 0.2:
+        cara = _ordenes_cara(ficha, pasada.linea, encuadre)
+        montajes[final.stem] = Montaje(
+            pasada.base, 0.0, encuadre, config_video, palabras if config_video.subtitulos else [],
+            ajustes.get("titulo") or "", recortar_ordenes(cara, 0.0, duracion) if cara else [], None)
     return len(edicion.encolar(
         final.parent, ficha.nombre, [final.stem], {final.stem: palabras},
         opciones.estilo, {final.stem: zonas}, idioma, encuadre,
         dir_edicion=edicion.DIR_EDICION, grupo=str(final), marca=config.contexto_marca,
-        musica=opciones.musica))
+        musica=opciones.musica, montajes=montajes))

@@ -7,25 +7,38 @@ import json
 import math
 import re
 from dataclasses import asdict, dataclass, replace
+from difflib import SequenceMatcher
 from pathlib import Path
 
-from videopipeline.edicion import broll, callouts, cta as cta_mod, emojis, graficos, numeros, pantalla as pant, rotulos
+from videopipeline.edicion import broll, cta as cta_mod, emojis, iconos, numeros, pantalla as pant
 from videopipeline.edicion.estilos import Estilo
-from videopipeline.edicion.texto import normalizar
+from videopipeline.edicion.texto import glifos_validos, normalizar
 from videopipeline.subtitles import Palabra
 
-TIPOS = ("etiqueta", "titulo", "contador", "emoji", "golpe", "error", "transicion", "zoom",
-         "senalar", "lupa", "broll", "icono", "dato", "comenta")
-# Duración por defecto (s) de cada tipo; el renderizador (Task 6) usa las mismas.
-DURACION = {"etiqueta": 2.2, "titulo": 3.0, "contador": 2.4, "emoji": 1.4,
-            "golpe": 1.4, "error": 0.8, "transicion": 0.5,
-            "senalar": 2.0, "lupa": 2.6, "broll": broll.DURACION, "icono": 1.6, "dato": 2.4,
-            "comenta": cta_mod.DURACION_CTA}
+TIPOS = ("etiqueta", "titulo", "frase", "contador", "emoji", "golpe", "error", "transicion", "zoom",
+         "senalar", "lupa", "broll", "icono", "dato", "comparar", "comenta")
+# Duración (s) de cada tipo; la de `frase` depende de lo que se tarda en decirla (`fin_de`).
+DURACION = {"etiqueta": 2.2, "titulo": 2.8, "contador": 2.6, "emoji": 1.6,
+            "golpe": 0.9, "error": 0.9, "transicion": 0.5,
+            "senalar": 2.0, "lupa": 2.8, "broll": broll.DURACION, "icono": 1.8, "dato": 3.0,
+            "comparar": 3.6, "comenta": cta_mod.DURACION_CTA}
 DURACION_FINAL = 3.7
 TOLERANCIA_PALABRA = 0.4
+MAX_LINEA = 26
 MAX_CONTADOR = 22
-_VISUALES = ("etiqueta", "titulo", "contador", "emoji", "error", "final", "icono", "senalar", "lupa", "dato",
-             "comenta")
+MAX_COMPARAR = 18
+MIN_FRASE, MAX_FRASE = 2, 8  # palabras
+MAX_DUR_FRASE = 5.0
+COLA_FRASE = 0.5  # s que la frase sigue en pantalla tras su última palabra
+SEG_POR_BROLL = 10
+HUECO_LARGO = 7.0  # s sin nada: se sugiere poner algo
+# Los que se ven y no pueden coincidir entre sí, salvo las parejas de `_conviven`.
+_VISUALES = ("etiqueta", "titulo", "frase", "contador", "emoji", "error", "final", "icono", "senalar", "lupa",
+             "dato", "comparar", "broll", "comenta")
+DE_BASE_LIMPIA = ("zoom", "lupa", "frase")  # mueven la imagen o apartan los subtítulos
+_ADORNOS = ("emoji", "icono", "senalar")  # caben a la vez que una etiqueta o que otro adorno distinto
+# Los que mandan sobre la cámara: ni un zoom ni una transición caen dentro.
+_DE_CAMARA = ("titulo", "frase", "contador", "dato", "comparar", "broll", "lupa")
 FORMAS = ("circulo", "flecha", "subrayado")
 _BUSCAR = re.compile(r"^[A-Za-z][A-Za-z' -]*$")
 # Lo que pide la cruz roja: «es un error», «está mal», «no se puede», «no funciona».
@@ -34,8 +47,6 @@ _ERROR = re.compile(r"\b(?:errore?s?|erroneo|erronea|fall[oa]\w*|mal[oa]?s?|inco
                     r"|bugs?|prohibid[oa]s?|no (?:se )?puedes?|no se puede\w*|no funcion\w*|no (?:lo |la )?hagas"
                     r"|no (?:se )?debe\w*|wrong|mistakes?|broken|fail\w*|cannot)\b")
 MARGEN_ERROR = 1.5  # s alrededor de t donde se busca de qué se habla
-_LATERALES = ("emoji", "icono")  # conviven en el lateral con lo que ocupa la zona superior
-_ZONA_SUP = ("etiqueta", "contador", "lupa", "dato")
 
 
 @dataclass
@@ -56,6 +67,12 @@ class Momento:
     valor: float | None = None
     unidad: str | None = None
     pregunta: str | None = None
+    resalta: str | None = None
+    mitad: bool | None = None
+    izquierda: str | None = None
+    derecha: str | None = None
+    gana: str | None = None
+    tiempos: list[float] | None = None  # lo rellena `validar`: cuándo se dice cada palabra de una frase
 
 
 @dataclass
@@ -94,12 +111,15 @@ def leer(ruta: Path) -> Plan:
         for k in ("lista", "num"):
             if k in m and m[k] is not None and (not isinstance(m[k], int) or isinstance(m[k], bool)):
                 raise ValueError(f"Momento {i}: '{k}' debe ser un entero")
-        for k in ("palabra", "emoji", "pantalla", "forma", "buscar", "icono", "unidad", "pregunta"):
+        for k in ("palabra", "emoji", "pantalla", "forma", "buscar", "icono", "unidad", "pregunta",
+                  "resalta", "izquierda", "derecha", "gana"):
             if k in m and m[k] is not None and not isinstance(m[k], str):
                 raise ValueError(f"Momento {i}: '{k}' debe ser un texto")
+        if m.get("mitad") is not None and not isinstance(m["mitad"], bool):
+            raise ValueError(f"Momento {i}: 'mitad' debe ser true o false")
         tx = m.get("texto")
         if tx is not None and not (isinstance(tx, str) or (isinstance(tx, list) and all(isinstance(x, str) for x in tx))):
-            raise ValueError(f"Momento {i}: 'texto' debe ser una lista de textos (o un texto en contador)")
+            raise ValueError(f"Momento {i}: 'texto' debe ser una lista de textos (o un texto en contador, dato, frase y broll)")
         momentos.append(Momento(**m))
     final = datos.get("final")
     if final is not None:
@@ -126,22 +146,25 @@ def guardar(plan: Plan, ruta: Path) -> None:
 
 
 def _malos(texto: str, check: bool) -> str:
-    return "".join(dict.fromkeys(c for c in texto if not rotulos.glifos_validos(c, check)))
+    return "".join(dict.fromkeys(c for c in texto if not glifos_validos(c, check)))
 
 
-def _revisar_lineas(lineas, check, grande, estilo, etq: str) -> list[str]:
-    if (not isinstance(lineas, list) or not 1 <= len(lineas) <= 2
-            or not all(isinstance(l, str) and l.strip() for l in lineas)):
+def _revisar_texto(texto, etq: str, maximo: int, campo: str = "texto") -> list[str]:
+    """Una cadena corta, sin caracteres raros."""
+    if not isinstance(texto, str) or not texto.strip():
+        return [f"{etq}: '{campo}' debe ser una cadena no vacía"]
+    if len(texto) > maximo:
+        return [f"{etq}: '{campo}' tiene {len(texto)} caracteres; máximo {maximo}"]
+    if _malos(texto, False):
+        return [f"{etq}: {campo} {texto!r} contiene caracteres no permitidos ({_malos(texto, False)}); "
+                "solo letras latinas, dígitos y puntuación básica"]
+    return []
+
+
+def _revisar_lineas(lineas, etq: str) -> list[str]:
+    if not isinstance(lineas, list) or not 1 <= len(lineas) <= 2:
         return [f"{etq}: 'texto' debe ser una lista de 1 o 2 líneas no vacías, p. ej. \"texto\": [\"HOLA\"]"]
-    errs = []
-    for l in lineas:
-        m = _malos(l, check)
-        if m:
-            errs.append(f"{etq}: la línea {l!r} contiene caracteres no permitidos ({m}); "
-                        "solo letras latinas, dígitos y puntuación básica")
-    if not errs and not rotulos.cabe(lineas, grande, estilo.paleta):
-        errs.append(f"{etq}: el texto {lineas} no cabe en 1080 px; acórtalo o pártelo en más líneas")
-    return errs
+    return [e for l in lineas for e in _revisar_texto(l, etq, MAX_LINEA)]
 
 
 def _coincidencias_txt(muestras, palabras, t: float) -> str:
@@ -165,9 +188,6 @@ def _revisar_pantalla(m, etq, pantalla, palabras) -> list[str]:
     if d is None:
         return [f"{etq}: el texto {m.pantalla!r} no está visible en pantalla en t={m.t:g} (±0.5 s); "
                 f"coincidencias disponibles: {_coincidencias_txt(pantalla, palabras, m.t)}"]
-    if m.tipo == "lupa" and not callouts.cabe_en_lupa(d.caja):
-        return [f"{etq}: el texto {m.pantalla!r} es demasiado ancho para la lupa (no se ampliaría); "
-                "usa senalar o un fragmento más corto"]
     return []
 
 
@@ -180,13 +200,7 @@ def _revisar_dato(m, etq, numeros_) -> list[str]:
     if hit is None:
         dichos = ", ".join(f"{n[1]:g} (t={n[0]:.2f})" for n in cerca) or "ninguno"
         return [f"{etq}: el valor {m.valor:g} no se dice en ±1.5 s de t={m.t:g}; números dichos ahí: {dichos}"]
-    errs = []
-    if not isinstance(m.texto, str) or not m.texto.strip():
-        errs.append(f"{etq}: 'texto' debe ser una cadena no vacía")
-    elif len(m.texto) > MAX_CONTADOR:
-        errs.append(f"{etq}: el texto del dato tiene {len(m.texto)} caracteres; máximo {MAX_CONTADOR}")
-    elif _malos(m.texto, False):
-        errs.append(f"{etq}: el texto {m.texto!r} contiene caracteres no permitidos ({_malos(m.texto, False)})")
+    errs = _revisar_texto(m.texto, etq, MAX_CONTADOR)
     if m.unidad not in (None, "%"):
         errs.append(f"{etq}: unidad {m.unidad!r} no válida; solo se permite \"%\" o nada")
     elif m.unidad == "%" and not hit[3]:
@@ -194,10 +208,38 @@ def _revisar_dato(m, etq, numeros_) -> list[str]:
     return errs
 
 
-def titulo_solapa_zoom(zonas: dict) -> bool:
-    """El título grabado cae dentro de la franja de zoom: el recorte lo movería."""
-    return bool(zonas.get("titulo") and zonas.get("franja_zoom")
-                and zonas["titulo"]["y"][1] > zonas["franja_zoom"][0])
+def _misma(dicha: str, escrita: str) -> bool:
+    """La misma palabra, o un nombre propio que la transcripción trae mal escrito."""
+    a, b = normalizar(dicha), normalizar(escrita)
+    return a == b or (len(a) > 3 and SequenceMatcher(None, a, b).ratio() >= 0.7)
+
+
+def _revisar_frase(m, etq, palabras, duracion: float) -> list[str]:
+    """La frase tiene que decirse tal cual a partir de `t`; deja en `m.tiempos` el instante de
+    cada palabra y en `m.t1` cuándo se va."""
+    if not isinstance(m.texto, str) or not MIN_FRASE <= len(m.texto.split()) <= MAX_FRASE:
+        return [f"{etq}: 'texto' debe ser una cadena con {MIN_FRASE} a {MAX_FRASE} palabras seguidas del transcript"]
+    if _malos(m.texto, False):
+        return [f"{etq}: el texto {m.texto!r} contiene caracteres no permitidos ({_malos(m.texto, False)})"]
+    ini = next(i for i, p in enumerate(palabras) if abs(p.inicio - m.t) < 0.02 and normalizar(p.texto) == normalizar(m.palabra))
+    pide = m.texto.split()
+    dichas = palabras[ini:ini + len(pide)]
+    if len(dichas) != len(pide) or not all(_misma(p.texto, x) for p, x in zip(dichas, pide)):
+        return [f"{etq}: la frase debe copiar lo que se dice desde t={m.t:g}: "
+                f"«{' '.join(p.texto for p in palabras[ini:ini + MAX_FRASE])}»; se pidió «{m.texto}»"]
+    m.tiempos = [round(p.inicio, 2) for p in dichas]
+    m.t1 = round(min(duracion, dichas[-1].fin + COLA_FRASE), 2)
+    if m.t1 - m.t > MAX_DUR_FRASE:
+        return [f"{etq}: la frase tarda {m.t1 - m.t:.1f} s; máximo {MAX_DUR_FRASE:g} s: usa menos palabras"]
+    if m.resalta and not set(pant.palabras_norm(m.resalta)) <= {normalizar(x) for x in pide}:
+        return [f"{etq}: 'resalta' ({m.resalta!r}) debe ser una o más palabras de la propia frase"]
+    return []
+
+
+def fin_de(m: Momento) -> float:
+    if m.tipo == "frase" and m.t1 is not None:
+        return m.t1
+    return m.t + DURACION.get(m.tipo, 2.5)
 
 
 def inicio_final(dur: float, cta_: bool = True) -> float:
@@ -213,8 +255,7 @@ def ventana_comenta(dur: float, zonas: dict) -> tuple[float, float]:
 def ocupados_superiores(momentos: list[Momento], final: dict | None, dur: float,
                         cta_: bool = True) -> list[tuple[float, float]]:
     """Intervalos de la zona superior: lo que el me gusta no puede pisar (los zooms no cuentan)."""
-    occ = [(m.t, m.t + DURACION[m.tipo]) for m in momentos
-           if (m.tipo in _VISUALES and m.tipo != "senalar") or m.tipo == "broll"]
+    occ = [(m.t, fin_de(m)) for m in momentos if m.tipo in _VISUALES and m.tipo != "senalar"]
     if final is not None:
         occ.append((max(0.0, inicio_final(dur, cta_)), inicio_final(dur, cta_) + DURACION_FINAL))
     if cta_:
@@ -238,22 +279,22 @@ def tiempos_cta(plan: Plan, zonas: dict, dur: float) -> dict[str, float]:
 
 def _revisar_pregunta(p, etq) -> list[str]:
     if (not isinstance(p, str) or not p.startswith("¿") or not p.endswith("?")
-            or len(p) > cta_mod.MAX_PREGUNTA or not rotulos.glifos_validos(p, False)):
+            or len(p) > cta_mod.MAX_PREGUNTA or not glifos_validos(p, False)):
         return [f"{etq}: 'pregunta' debe empezar por «¿», acabar en «?», tener como mucho "
                 f"{cta_mod.MAX_PREGUNTA} caracteres y sin emojis ni caracteres raros, p. ej. \"¿Tú qué opinas?\""]
     return []
 
 
+def _conviven(a: str, b: str) -> bool:
+    return a != b and (a in _ADORNOS or b in _ADORNOS) and {a, b} <= {"etiqueta", *_ADORNOS}
+
+
 def validar(plan: Plan, palabras: list[Palabra], zonas: dict, estilo: Estilo,
             duracion: float, pantalla: list | None = None,
-            broll_disponible: bool = False, cta: bool = True) -> tuple[Plan, list[str]]:
+            broll_disponible: bool = False, cta: bool = True, camara: bool = True) -> tuple[Plan, list[str]]:
+    """`camara`: hay una base sin subtítulos con la que reencuadrar (`fuente.Fuente.limpia`)."""
     errs: list[str] = []
     numeros_ = numeros.numeros_dichos(palabras)
-    ventanas = []  # rangos donde la imagen se mueve por un zoom
-    if zonas.get("franja_zoom") is not None:
-        ventanas = [(z.t0, z.t1) for z in plan.momentos if z.tipo == "zoom" and z.t0 is not None and z.t1 is not None]
-        if estilo.zoom_lento > 0:
-            ventanas += [(0.0, 5.0), (duracion - 3, duracion)]
     nuevos: list[Momento] = []
     busca = [(normalizar(p.texto), p) for p in palabras]
     hasta = (zonas.get("titulo") or {}).get("hasta")
@@ -270,6 +311,10 @@ def validar(plan: Plan, palabras: list[Palabra], zonas: dict, estilo: Estilo,
             errs.append(f"{etq}: el estilo '{estilo.id}' no permite el tipo '{m.tipo}'; "
                         f"permitidos: {permitidos}")
             continue
+        if not camara and m.tipo in DE_BASE_LIMPIA:
+            errs.append(f"{etq}: este vídeo ya lleva los subtítulos quemados y la cámara no se puede mover; "
+                        f"no uses {', '.join(DE_BASE_LIMPIA)}")
+            continue
         if m.tipo == "zoom":
             if m.t0 is None or m.t1 is None:
                 errs.append(f"{etq}: un zoom necesita 't0' y 't1'")
@@ -277,11 +322,6 @@ def validar(plan: Plan, palabras: list[Palabra], zonas: dict, estilo: Estilo,
                 errs.append(f"{etq}: zoom con t0={m.t0}, t1={m.t1}; debe cumplirse 0 <= t0 < t1 <= {duracion:g}")
             elif not 1.0 <= m.t1 - m.t0 <= 6.0:
                 errs.append(f"{etq}: el zoom dura {m.t1 - m.t0:.2f} s; debe durar entre 1 y 6 s")
-            if zonas.get("franja_zoom") is None:
-                errs.append(f"{etq}: este vídeo no tiene franja de zoom disponible; quita el zoom")
-            elif m.t0 is not None and hasta is not None and m.t0 < hasta and titulo_solapa_zoom(zonas):
-                errs.append(f"{etq}: el título del vídeo ocupa la franja de zoom hasta {hasta:g} s; "
-                            f"el zoom debe empezar en {hasta:g} s o más tarde")
             continue
         if not 0 <= m.t <= duracion:
             errs.append(f"{etq}: t={m.t} fuera del vídeo; debe estar entre 0 y {duracion:g} s")
@@ -305,14 +345,19 @@ def validar(plan: Plan, palabras: list[Palabra], zonas: dict, estilo: Estilo,
             errs.append(f"{etq}: t={m.t} cae antes de {hasta:g} s, donde está el título del vídeo; "
                         "ahí solo se permiten 'zoom' y 'golpe'")
         if m.tipo in ("etiqueta", "titulo"):
-            errs += _revisar_lineas(m.texto, False, m.tipo == "titulo", estilo, etq)
+            errs += _revisar_lineas(m.texto, etq)
+        elif m.tipo == "frase":
+            errs += _revisar_frase(m, etq, palabras, duracion)
+        elif m.tipo == "comparar":
+            errs += _revisar_texto(m.izquierda, etq, MAX_COMPARAR, "izquierda")
+            errs += _revisar_texto(m.derecha, etq, MAX_COMPARAR, "derecha")
+            if m.gana not in (None, "izquierda", "derecha"):
+                errs.append(f"{etq}: 'gana' debe ser \"izquierda\", \"derecha\" o no estar")
         elif m.tipo == "contador":
             if m.lista not in (1, 2) or m.num is None or not isinstance(m.texto, str) or not m.texto.strip():
                 errs.append(f"{etq}: un contador necesita 'lista' (1 o 2), 'num' y 'texto' (una cadena)")
-            elif len(m.texto) > MAX_CONTADOR:
-                errs.append(f"{etq}: el texto del contador tiene {len(m.texto)} caracteres; máximo {MAX_CONTADOR}")
-            elif _malos(m.texto, False):
-                errs.append(f"{etq}: el texto {m.texto!r} contiene caracteres no permitidos ({_malos(m.texto, False)})")
+            else:
+                errs += _revisar_texto(m.texto, etq, MAX_CONTADOR)
         elif m.tipo == "error":
             cerca = [p.texto for p in palabras if abs(p.inicio - m.t) <= MARGEN_ERROR]
             if not _ERROR.search(" ".join(normalizar(x) for x in cerca)):
@@ -327,25 +372,20 @@ def validar(plan: Plan, palabras: list[Palabra], zonas: dict, estilo: Estilo,
             errs += e
             if not e:
                 m.forma = m.forma or "circulo"
-            if any(m.t < v1 and m.t + DURACION[m.tipo] > v0 for v0, v1 in ventanas):
-                errs.append(f"{etq}: coincide con un zoom (del plan o automático); el zoom mueve la imagen y "
-                            "el señalado no caería sobre el texto; muévelo fuera de los zooms")
         elif m.tipo == "broll":
             if not broll_disponible:
                 errs.append(f"{etq}: no hay clave de Pixabay configurada; quita el B-roll")
             elif (not m.buscar or not 2 <= len(m.buscar.split()) <= 6 or not _BUSCAR.match(m.buscar)):
                 errs.append(f"{etq}: 'buscar' debe ser una búsqueda de 2 a 6 palabras en inglés (solo letras latinas), "
                             "p. ej. \"person typing laptop\"")
-            elif pantalla and pant.modo_broll(pantalla, m.t, broll.DURACION) == "ventana":
-                try:  # la misma comprobación de hueco que usa el dibujo de la ventana
-                    broll.hueco_ventana(zonas, m.t, pant.franja_texto(pantalla, m.t, broll.DURACION))
-                except ValueError:
-                    errs.append(f"{etq}: en t={m.t:g} hay texto en casi toda la pantalla y el B-roll la taparía; "
-                                "ponlo cuando salga la persona hablando o quítalo")
+            if m.texto is not None:
+                errs += _revisar_texto(m.texto, etq, MAX_LINEA)
+            # sobre una demo, a pantalla completa se perdería: comparte pantalla
+            m.mitad = bool(m.mitad) or bool(pantalla and pant.hay_texto(pantalla, m.t, fin_de(m)))
         elif m.tipo == "icono":
-            if not m.icono or not graficos.icono_disponible(m.icono):
+            if not m.icono or not m.icono in iconos.ICONOS:
                 errs.append(f"{etq}: el icono {m.icono!r} no está disponible; parecidos: "
-                            f"{', '.join(graficos.parecidos(m.icono or '')) or 'ninguno'}")
+                            f"{', '.join(iconos.parecidos(m.icono or '')) or 'ninguno'}")
         elif m.tipo == "dato":
             errs += _revisar_dato(m, etq, numeros_)
         elif m.tipo == "comenta":
@@ -356,7 +396,7 @@ def validar(plan: Plan, palabras: list[Palabra], zonas: dict, estilo: Estilo,
                             + " s son para el final y el CTA de seguir)"
                             + ("; si no cabe, quita el momento comenta" if not cabe else ""))
 
-    max_broll = math.ceil(duracion / 15)
+    max_broll = math.ceil(duracion / SEG_POR_BROLL)
     n_broll = sum(1 for m in plan.momentos if m.tipo == "broll")
     if n_broll > max_broll:
         errs.append(f"Hay {n_broll} B-roll; en {duracion:g} s se permiten como máximo {max_broll}. Quita {n_broll - max_broll}")
@@ -380,11 +420,13 @@ def validar(plan: Plan, palabras: list[Palabra], zonas: dict, estilo: Estilo,
 
     if plan.final is not None:
         etq = "Final"
-        errs += _revisar_lineas(plan.final["texto"], plan.final["check"], True, estilo, etq)
+        errs += _revisar_lineas(plan.final["texto"], etq)
 
     # solapes (solo momentos con tiempo ya válido)
     def ok(m): return m.tipo != "zoom" and 0 <= m.t <= duracion
-    items = [(i, m.tipo, m.t, m.t + DURACION[m.tipo], m) for i, m in enumerate(nuevos) if m.tipo in DURACION and ok(m)]
+    items = [(i, m.tipo, m.t, fin_de(m), m) for i, m in enumerate(nuevos) if ok(m)]
+    items += [(i, "zoom", m.t0, m.t1, m) for i, m in enumerate(nuevos)
+              if m.tipo == "zoom" and m.t0 is not None and m.t1 is not None]
     if plan.final is not None:
         ini = inicio_final(duracion, cta)
         items.append(("final", "final", max(0.0, ini), ini + DURACION_FINAL, None))
@@ -403,32 +445,18 @@ def validar(plan: Plan, palabras: list[Palabra], zonas: dict, estilo: Estilo,
                 continue
             if sol <= 1e-9:
                 continue
-            if "broll" in (ta, tb):  # el B-roll tapa la pantalla: choca con todo lo visual (y con otro B-roll)
-                if (tb if ta == "broll" else ta) not in _VISUALES + ("broll",):
-                    continue
-                errs.append(f"{nom(ia, ta).capitalize()} y {nom(ib, tb)} coinciden en pantalla "
-                            f"({sol:.2f} s de solape); el B-roll tapa la imagen, sepáralos en el tiempo")
+            if {ta, tb} & {"zoom", "transicion"}:
+                otro = tb if ta in ("zoom", "transicion") else ta
+                if otro in _DE_CAMARA or ta == tb == "zoom":
+                    errs.append(f"{nom(ia, ta).capitalize()} y {nom(ib, tb)} coinciden ({sol:.2f} s de solape) y los "
+                                "dos mueven la cámara; sepáralos en el tiempo")
                 continue
-            if ta not in _VISUALES or tb not in _VISUALES:
+            if ta not in _VISUALES or tb not in _VISUALES or _conviven(ta, tb):
                 continue
-            if "senalar" in (ta, tb):  # solo choca con una lupa sobre el mismo texto
-                otro, mo = (mb, tb) if ta == "senalar" else (ma, ta)
-                ms = ma if ta == "senalar" else mb
-                if mo != "lupa" or normalizar(otro.pantalla or "") != normalizar(ms.pantalla or ""):
-                    continue
-            elif ta != tb and ((ta in _LATERALES and tb in _ZONA_SUP) or (tb in _LATERALES and ta in _ZONA_SUP)):
+            if ta == tb == "contador" and ma.lista == mb.lista:
                 continue
-            if ta == tb == "contador" and ma.lista == mb.lista and sol <= 0.2 + 1e-9:
-                continue
-            errs.append(f"{nom(ia, ta).capitalize()} y {nom(ib, tb)} coinciden en la zona superior "
+            errs.append(f"{nom(ia, ta).capitalize()} y {nom(ib, tb)} coinciden en pantalla "
                         f"({sol:.2f} s de solape); sepáralos en el tiempo")
-
-    # zooms solapados
-    zs = [(i, m) for i, m in enumerate(nuevos) if m.tipo == "zoom" and m.t0 is not None and m.t1 is not None]
-    for a in range(len(zs)):
-        for b in range(a + 1, len(zs)):
-            if min(zs[a][1].t1, zs[b][1].t1) > max(zs[a][1].t0, zs[b][1].t0):
-                errs.append(f"Momentos {zs[a][0]} y {zs[b][0]}: dos zooms solapados; separa sus rangos")
 
     # contadores consecutivos por lista
     for lista in (1, 2):
@@ -450,7 +478,8 @@ def _repite(a: list[str], b: list[str]) -> bool:
     return pant.posicion_palabras(larga, corta) >= 0
 
 
-def sugerencias(plan: Plan, pantalla: list | None) -> list[str]:
+def sugerencias(plan: Plan, pantalla: list | None, zonas: dict | None = None, estilo: Estilo | None = None,
+                dur: float = 0.0) -> list[str]:
     """Avisos que no bloquean: Claude puede aplicarlos o ignorarlos."""
     sug = []
     for i, m in enumerate(plan.momentos):
@@ -458,7 +487,7 @@ def sugerencias(plan: Plan, pantalla: list | None) -> list[str]:
             continue
         lineas = [_palabras(l) for l in m.texto] + [_palabras(" ".join(m.texto))]
         ya = [normalizar(o.pantalla or "") for o in plan.momentos if o.tipo in ("senalar", "lupa")
-              and o.t < m.t + DURACION["etiqueta"] and m.t < o.t + DURACION[o.tipo]]  # ya señalado a la vez
+              and o.t < fin_de(m) and m.t < fin_de(o)]  # ya señalado a la vez
         for ms in (x for x in pantalla if abs(x.t - m.t) <= 0.5):
             vis = next((d.texto for d in ms.detecciones for l in lineas if _repite(l, _palabras(d.texto))
                         and not any(s and s in normalizar(d.texto) for s in ya)), None)
@@ -466,11 +495,26 @@ def sugerencias(plan: Plan, pantalla: list | None) -> list[str]:
                 sug.append(f"Sugerencia: la etiqueta del momento {i} repite lo que ya se ve en pantalla ({vis!r}); "
                            f"considera un momento 'senalar' con \"pantalla\": {vis!r} en su lugar")
                 break
-    orden = sorted((m for m in plan.momentos if m.tipo not in ("zoom", "transicion")), key=lambda m: m.t)
+    orden = sorted((m for m in plan.momentos if m.tipo not in ("zoom", "transicion", "contador")), key=lambda m: m.t)
     racha = 1
     for a, b in zip(orden, orden[1:]):
         racha = racha + 1 if a.tipo == b.tipo else 1
         if racha == 3:
             sug.append(f"Sugerencia: tres momentos '{b.tipo}' seguidos (el último en t={b.t:g}); "
                        "alterna con otros tipos para dar variedad")
+    if dur and estilo and not estilo.sobrio:
+        ini = _desde(zonas or {})
+        for t0, t1 in _huecos(plan, ini, dur - cta_mod.DURACION_CTA):
+            sug.append(f"Sugerencia: entre el segundo {t0:.1f} y el {t1:.1f} no pasa nada; "
+                       "¿hay ahí una frase, un dato o una imagen que merezca un momento?")
     return sug
+
+
+def _huecos(plan: Plan, desde: float, hasta: float) -> list[tuple[float, float]]:
+    """Tramos de más de HUECO_LARGO s sin ningún momento."""
+    res = []
+    for a, b in sorted((m.t0, m.t1) if m.tipo == "zoom" else (m.t, fin_de(m)) for m in plan.momentos) + [(hasta, hasta)]:
+        if a - desde > HUECO_LARGO:
+            res.append((desde, a))
+        desde = max(desde, b)
+    return res

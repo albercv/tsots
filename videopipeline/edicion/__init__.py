@@ -46,14 +46,17 @@ def lanzar_agente_edicion(dir_edicion: Path = DIR_EDICION) -> bool:
 def encolar(carpeta: Path, episodio: str, stems: list[str],
             tramos: dict[str, list[Palabra]], estilo: str, zonas: dict[str, dict],
             idioma: str, encuadre: str, dir_edicion: Path = DIR_EDICION,
-            grupo: str | None = None, marca: str = "", musica: bool = False) -> list[Path]:
+            grupo: str | None = None, marca: str = "", musica: bool = False,
+            montajes: dict | None = None) -> list[Path]:
     """Deja un trabajo en `pendientes/` por cada short `<stem>.mp4` de `carpeta`.
 
     Cada uno se escribe en `.<nombre>.tmp` y se renombra al acabar. Nunca lanza:
     un trabajo que falla se registra y se salta. `grupo` agrupa los trabajos de
     una tanda en la cola (por defecto, la carpeta de shorts). `marca` es el
-    contexto de marca: a quién habla el canal. `musica`: con música de fondo."""
+    contexto de marca: a quién habla el canal. `musica`: con música de fondo.
+    `montajes`: por short, de qué base sin subtítulos sale (`fuente.Montaje`)."""
     from videopipeline.difusion import _carpeta_libre, _enlazar_o_copiar
+    from videopipeline.edicion import fuente
     creados = []
     for stem in stems:
         origen = carpeta / f"{stem}.mp4"
@@ -72,6 +75,7 @@ def encolar(carpeta: Path, episodio: str, stems: list[str],
             (tmp / "palabras.json").write_text(
                 json.dumps([asdict(p) for p in tramos.get(stem, [])],
                            ensure_ascii=False), encoding="utf-8")
+            montaje = fuente.guardar((montajes or {}).get(stem), tmp)
             info = origen.stat()
             (tmp / "trabajo.json").write_text(json.dumps({
                 "version": 1, "origen": str(origen),
@@ -80,6 +84,7 @@ def encolar(carpeta: Path, episodio: str, stems: list[str],
                 "estilo": estilo, "idioma": idioma, "resolucion": [1080, 1920],
                 "encuadre": encuadre, "zonas": zonas.get(stem, {}),
                 "grupo": grupo or str(carpeta), "marca": marca, "musica": musica,
+                "montaje": montaje,
             }, ensure_ascii=False, indent=2), encoding="utf-8")
             tmp.rename(destino)
             creados.append(destino)

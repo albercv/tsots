@@ -1,13 +1,13 @@
 {
   "densidad_max": 0.2,
-  "tipos": ["titulo", "etiqueta", "contador", "transicion", "senalar", "lupa", "broll", "icono", "dato"],
-  "transiciones": "A",
-  "zoom_max": 0,
-  "zoom_lento": 0,
-  "sfx": {"pop": -24, "pluck": -24},
+  "tipos": ["titulo", "frase", "etiqueta", "contador", "dato", "comparar", "zoom", "transicion", "senalar", "lupa", "broll", "icono"],
+  "transiciones": ["latigazo"],
+  "ritmo": [4.5, 8.0],
+  "sobrio": true,
+  "sfx": {"tick": -26, "tick2": -26, "whoosh_b": -20, "pop": -24, "pluck": -24},
   "musica": {"bpm": 72, "db": -24, "progresion": "tranquila", "fade_out": 1.5},
   "paleta": {
     "acento": [255, 90, 0], "fondo": [20, 35, 70, 235], "texto": [255, 255, 255],
-    "fuente": ["/System/Library/Fonts/Helvetica.ttc", 0]
+    "fuente": ["Inter-Black.ttf", 0]
   }
 }

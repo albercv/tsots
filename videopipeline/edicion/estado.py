@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 VENTANA_S = 6 * 3600  # una tanda terminada se sigue mostrando estas horas
-SEGUNDOS_POR_DEFECTO = 120.0  # por short, sin ninguno hecho en la tanda
+SEGUNDOS_POR_DEFECTO = 200.0  # por short, sin ninguno hecho en la tanda
 BLOQUEO_VIGENTE_S = 180 * 60  # como el script: un bloqueo más viejo es de un agente muerto
 _MARGEN_TANDA_S = 300  # trabajos de una tanda encolados con estos segundos de diferencia
 

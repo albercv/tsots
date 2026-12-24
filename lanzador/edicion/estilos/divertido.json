@@ -1,9 +1,9 @@
 {
   "densidad_max": 0.4,
-  "tipos": ["titulo", "etiqueta", "contador", "emoji", "golpe", "error", "zoom", "transicion", "senalar", "lupa", "broll", "icono", "dato"],
-  "transiciones": "ABCDEFG",
-  "zoom_max": 1.25,
-  "zoom_lento": 1.08,
+  "tipos": ["titulo", "frase", "etiqueta", "contador", "dato", "comparar", "zoom", "transicion", "senalar", "lupa", "broll", "icono", "emoji", "golpe", "error"],
+  "transiciones": ["latigazo", "zoom", "glitch", "destello"],
+  "ritmo": [2.2, 4.2],
+  "sobrio": false,
   "sfx": {
     "whoosh_a": -16, "whoosh_b": -16, "whoosh_c": -16, "whoosh_d": -16,
     "whoosh_e": -16, "whoosh_f": -16, "whoosh_g": -16,
@@ -14,6 +14,6 @@
   "musica": {"bpm": 98, "db": -14, "progresion": "lofi", "fade_out": 1.5},
   "paleta": {
     "acento": [255, 90, 0], "fondo": [10, 10, 10, 235], "texto": [255, 255, 255],
-    "fuente": ["/System/Library/Fonts/Helvetica.ttc", 1]
+    "fuente": ["Inter-Black.ttf", 0]
   }
 }

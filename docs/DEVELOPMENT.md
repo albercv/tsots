@@ -604,9 +604,32 @@ lists both, so the next run still knows what to delete. A damaged
 - The final event adds `"shorts": {"carpeta": …, "n": …}` when any were
   made (`n > 0`).
 
+**Edit engine** (`videopipeline/edicion/`). When a short is queued,
+`fuente.guardar` writes the `montaje` key of `trabajo.json`: which clean base
+(cleaned and cut, without subtitles) it comes from, the start second, framing,
+face-tracking orders, burned title and banner, plus `subs.ass`. Then:
+
+1. `preparar` reads the screen (`pantalla.py`, OCR) and the faces
+   (`personas.py`) and writes `contexto.md`.
+2. Claude writes `plan.json`; `validar_plan` checks it (`plan.py`).
+3. `renderizar.derivar` turns the plan into pieces, sounds, camera shots and
+   transitions; `renderizar.resolver` adds what needs the disk (B-roll, text
+   tracking with `rastreo.py`), drops what fails and writes `montaje.json`.
+4. `verificar` composes only the frames of the contact sheets, so Claude can
+   correct the plan in seconds, before the render.
+5. `renderizar` composes the frames in several processes (`montaje.py`:
+   camera from `camara.py`, pieces from `piezas.py`, banner, subtitles) and
+   muxes them with the audio of `componer.py`.
+
+If the base is missing, changed or shorter than the short, `fuente.abrir`
+falls back to the burned `video.mp4` (`limpia=False`): no camera, and the
+types in `plan.DE_BASE_LIMPIA` are not offered. Old queued jobs, with no
+`montaje` key, go that way. Every call to Vision goes through
+`pantalla.con_limite`, because Vision once hung and stopped the queue.
+
 **CTAs.** Every short (or vertical video) edited with Claude gets three
 animated calls to action in the graphics band, 3.3 s each
-(`videopipeline/edicion/cta.py`: frames, sounds and `hueco_megusta`). The
+(`videopipeline/edicion/cta.py`: drawing, sounds and `hueco_megusta`). The
 code places *like* in the first free 3.3 s gap between 25 % and 60 % of the
 duration, never before the burned title ends (none below `MIN_DUR_MEGUSTA`,
 20 s), and *follow* («Sígueme») in the last 3.3 s. Claude places *comment*:
@@ -626,8 +649,7 @@ visuals may overlap «Sígueme» or the moved `final`; only a manual re-render
 reaches this.
 `edicion.encolar(…, marca=…)` stores `config.contexto_marca` as `"marca"` in
 `trabajo.json`, and `preparar` writes it under `## Público` in
-`contexto.md` (old jobs get «- sin contexto de marca»). `verificar` adds a
-frame 1.4 s into each CTA to the contact sheet.
+`contexto.md` (old jobs get «- sin contexto de marca»).
 
 **Testing.** `tests/test_shorts.py` replaces `chat_json`, `systemone`,
 `convertir_vertical` and `duracion_video`: no ffmpeg or model. It covers

@@ -1,40 +1,48 @@
-"""Deriva overlays, sonidos y zooms del plan validado y renderiza el short editado.
+"""Del plan validado al short editado.
 
-`derivar` es pura (sin ffmpeg ni PIL); `renderizar` ejecuta el resultado.
+`derivar` es pura: traduce los momentos a piezas, planos de cámara, transiciones y sonidos.
+`resolver` busca lo que hace falta (clips, seguimiento de textos, caras) y lo deja en
+`montaje.json`; `renderizar` monta el vídeo y el sonido.
 """
 import json
 import logging
 import shutil
 import sys
 import zlib
-from dataclasses import dataclass
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from videopipeline import edicion
-from videopipeline.edicion import (broll, callouts, componer, cta, emojis, estilos, graficos, musica,
-                                   rotulos, sonidos)
+from videopipeline.edicion import (broll, camara, componer, estilos, fuente, montaje, musica, personas, rastreo,
+                                   sonidos)
 from videopipeline.edicion import pantalla as ocr
-from videopipeline.edicion.componer import Overlay, Zoom
+from videopipeline.edicion.camara import Plano
 from videopipeline.edicion.cta import BURBUJA, DURACION_CTA
 from videopipeline.edicion.cta import eventos as eventos_cta  # el parámetro `cta` de derivar tapa el módulo
 from videopipeline.edicion.estilos import Estilo
-from videopipeline.edicion.plan import (DURACION, DURACION_FINAL, Momento, Plan, inicio_final, leer, tiempos_cta,
-                                        titulo_solapa_zoom)
+from videopipeline.edicion.piezas import Panel
+from videopipeline.edicion.plan import DURACION, DURACION_FINAL, Plan, fin_de, inicio_final, leer, tiempos_cta
 from videopipeline.edicion.sonidos import EventoSfx
+from videopipeline.subtitles import Palabra
 
 log = logging.getLogger(__name__)
 
 DUR_MIN = 0.2
 # Primer sonido de la lista que tenga el estilo; ninguno si no tiene ninguno.
-SFX_NUEVOS = {"senalar": ("tap", "tick", "pop"), "lupa": ("whoosh_b", "tick", "pop"),
-              "broll": ("whoosh_g", "whoosh_b", "pluck"), "icono": ("pop", "tick", "tap"),
-              "dato": ("tick2", "tick", "pluck")}
+SFX = {"etiqueta": ("tick2", "tick", "pop"), "senalar": ("tap", "tick", "pop"), "lupa": ("whoosh_b", "tick"),
+       "broll": ("whoosh_g", "whoosh_b", "pluck"), "icono": ("pop", "tick", "tap"), "emoji": ("tap", "pop"),
+       "panel": ("whoosh_e", "whoosh_b"), "cifra": ("ding", "tick2", "pluck"), "vs": ("impact", "tick2", "pluck"),
+       "latigazo": ("whoosh_a", "whoosh_b"), "zoom": ("whoosh_f", "whoosh_b"), "destello": ("whoosh_c", "whoosh_g"),
+       "glitch": ("whoosh_d", "whoosh_b")}
 FREQS_TAP = (650, 700, 750, 800, 850, 900)
+PEGADA = 2.6  # s: si el siguiente punto de una lista llega antes, el panel no se va
+FPS_RASTREO = 30
 
 
 @dataclass
 class Pieza:
-    clase: str  # etiqueta | contador | emoji | transicion | vineta | senalar | lupa | broll | icono | dato | cta
+    clase: str  # etiqueta | cartel | frase | lista | dato | comparar | broll | emoji | icono | error | golpe | senalar | cta
     t: float
     dur: float
     params: dict
@@ -45,7 +53,9 @@ class Pieza:
 class Specs:
     piezas: list[Pieza]
     sfx: list[EventoSfx]
-    zooms: list[Zoom]
+    planos: list[Plano]  # los que piden los momentos; el resto lo pone `camara.dirigir`
+    transiciones: list[tuple[float, str]]
+    golpes: list[float]
     musica: dict | None
 
 
@@ -61,6 +71,9 @@ def derivar(plan: Plan, zonas: dict, estilo: Estilo, duracion: float,
     `musica` pone la de fondo del estilo; por defecto, ninguna."""
     piezas: list[Pieza] = []
     sfx: list[EventoSfx] = []
+    firmes: list[Plano] = []  # planos que la pieza necesita
+    blandos: list[Plano] = []  # planos que le vienen bien, si nadie pide otro
+    transiciones, golpes = [], []
 
     def pieza(clase, t, dur, **params) -> bool:
         dur = min(dur, duracion - t)  # el plan no valida el fin: se recorta
@@ -73,67 +86,100 @@ def derivar(plan: Plan, zonas: dict, estilo: Estilo, duracion: float,
         if tipo in estilo.sfx:
             sfx.append(EventoSfx(max(0.0, t), tipo, estilo.sfx[tipo], **kw))
 
-    def sonido_nuevo(tipo, t):
-        primero = next((s for s in SFX_NUEVOS[tipo] if s in estilo.sfx), None)
-        if primero:
+    def suena(que, t, propio=False, n=1):
+        """El primer sonido de SFX[que] que tenga el estilo; `propio`: se va con la última pieza."""
+        cual = next((s for s in SFX[que] if s in estilo.sfx), None)
+        if cual:
             # pop/pluck piden num y tap pide freq (los sintetizadores los exigen)
-            sonido(primero, t + 0.08, **{"pop": {"num": 1}, "pluck": {"num": 1},
-                                          "tap": {"freq": FREQS_TAP[0]}}.get(primero, {}))
-            piezas[-1].sfx = (sfx[-1],)  # la pieza recién añadida
+            sonido(cual, t, **{"pop": {"num": n}, "pluck": {"num": n},
+                               "tap": {"freq": FREQS_TAP[n % len(FREQS_TAP)]}}.get(cual, {}))
+            if propio:
+                piezas[-1].sfx += (sfx[-1],)
+
+    def plano(t, dur, modo, blando=False, **kw):
+        (blandos if blando else firmes).append(Plano(t, min(duracion, t + dur), modo, **kw))
+
+    def panel(t, dur):
+        plano(t, dur - Panel.SUBE, "panel", desliza=True)
 
     sonido("boom", 0.05)
-    visuales = sorted((m for m in plan.momentos if m.tipo not in ("zoom", "comenta")), key=lambda m: m.t)
-    ticks = 0
-    letra = semilla
-    lado: dict = {}  # contador de lado por lista: cada lista empieza en L
-    for m in (m for m in visuales if m.tipo not in ("emoji", "icono")):
-        t = m.t
-        if m.tipo == "etiqueta":
-            if pieza("etiqueta", t, DURACION["etiqueta"], lineas=_lineas(m.texto)):
-                sonido("tick" if ticks % 2 == 0 else "tick2", t + 0.08)
-                ticks += 1
+    momentos = sorted((m for m in plan.momentos if m.tipo not in ("comenta", "contador")),
+                      key=lambda m: m.t0 if m.tipo == "zoom" else m.t)
+    taps = 0
+    for m in momentos:
+        t, dur = m.t, fin_de(m) - m.t
+        if m.tipo == "zoom":
+            firmes.append(Plano(m.t0, min(m.t1, duracion), "cerca", 1.12))
+        elif m.tipo == "etiqueta":
+            if pieza("etiqueta", t, dur, lineas=_lineas(m.texto)):
+                suena("etiqueta", t + 0.05)
+                plano(t, dur, "medio", blando=True)
         elif m.tipo == "titulo":
-            if pieza("etiqueta", t, DURACION["titulo"], lineas=_lineas(m.texto), grande=True):
+            if pieza("cartel", t, dur, lineas=_lineas(m.texto)):
                 sonido("riser", t - 1.07)
                 sonido("impact", t)
-        elif m.tipo == "contador":
-            if pieza("contador", t, DURACION["contador"], num=m.num, texto=_lineas(m.texto)[0],
-                     lado="LR"[lado.get(m.lista, 0) % 2]):
-                lado[m.lista] = lado.get(m.lista, 0) + 1
-                sonido("pop" if m.lista == 1 else "pluck", t + 0.08, num=m.num)
+                plano(t, dur, "normal")
+        elif m.tipo == "frase":
+            if pieza("frase", t, dur, palabras=m.texto.split(), tiempos=m.tiempos, resalta=m.resalta):
+                for k, x in enumerate(m.tiempos):
+                    sonido("tick" if k % 2 else "tick2", x)
+                plano(t, dur, "frase")
         elif m.tipo == "transicion":
-            nueva = estilo.transiciones[letra % len(estilo.transiciones)]  # letras distintas: no repite
-            if pieza("transicion", t, DURACION["transicion"], tipo=nueva):
-                letra += 1
-                sonido("whoosh_" + nueva.lower(), t - 0.12)
+            tipo = estilo.transiciones[(semilla + len(transiciones)) % len(estilo.transiciones)]
+            transiciones.append((t, tipo))
+            suena(tipo, t - 0.2)
         elif m.tipo == "golpe":
-            if pieza("vineta", t, DURACION["golpe"]):
+            if pieza("golpe", t, dur):
+                golpes.append(t)
                 sonido("golpe", t)
         elif m.tipo == "error":
-            if pieza("emoji", t, DURACION["error"], emoji="❌", cx=540, cy=385, tam=200):
+            if pieza("error", t, dur):
+                golpes.append(t + 0.12)
                 sonido("error", t)
         elif m.tipo in ("senalar", "lupa"):
             caja = ocr.buscar(pantalla, m.pantalla, t) if pantalla else None
             if caja is not None:  # un plan validado la encuentra; si no, se omite
-                extra = {"forma": m.forma or "circulo"} if m.tipo == "senalar" else {}
-                if pieza(m.tipo, t, DURACION[m.tipo], pantalla=m.pantalla, caja=caja, **extra):
-                    sonido_nuevo(m.tipo, t)
+                forma = m.forma or ("subrayado" if m.tipo == "lupa" else "circulo")
+                if pieza("senalar", t, dur, pantalla=m.pantalla, caja=caja, forma=forma):
+                    suena(m.tipo, t, propio=True)
+                    if m.tipo == "lupa":
+                        plano(t, dur, "foco", desliza=True, caja=tuple(caja.caja))
+                    else:
+                        plano(t, dur, "medio", blando=True)
         elif m.tipo == "broll":
-            modo = ocr.modo_broll(pantalla or [], t, broll.DURACION)
-            extra = {}
-            if modo == "ventana":  # franja vertical del texto que se ve en el tramo
-                extra["evitar"] = ocr.franja_texto(pantalla or [], t, broll.DURACION)
-            if pieza("broll", t, DURACION["broll"], buscar=m.buscar, modo=modo, **extra):
-                sonido_nuevo("broll", t)
+            if pieza("broll", t, dur, buscar=m.buscar, texto=m.texto, mitad=bool(m.mitad)):
+                suena("broll", t - 0.1, propio=True)
+                if m.mitad:
+                    panel(t, dur)
         elif m.tipo == "dato":
-            if pieza("dato", t, DURACION["dato"], valor=m.valor, texto=_lineas(m.texto)[0],
-                     unidad=m.unidad):
-                sonido_nuevo("dato", t)
+            if pieza("dato", t, dur, valor=m.valor, texto=_lineas(m.texto)[0], unidad=m.unidad):
+                suena("panel", t - 0.05)
+                suena("cifra", t + 1.0)
+                panel(t, dur)
+        elif m.tipo == "comparar":
+            if pieza("comparar", t, dur, izquierda=m.izquierda, derecha=m.derecha, gana=m.gana):
+                suena("panel", t - 0.05)
+                suena("vs", t + 0.5)
+                if m.gana:
+                    suena("cifra", t + 1.45)
+                panel(t, dur)
+        elif m.tipo in ("emoji", "icono"):
+            if pieza(m.tipo, t, dur, **{m.tipo: getattr(m, m.tipo)}):
+                suena(m.tipo, t, n=taps)
+                taps += 1
+                plano(t, dur, "medio", blando=True)
+    for t, dur, puntos in _listas(plan, duracion):
+        if pieza("lista", t, dur, puntos=puntos):
+            suena("panel", t - 0.05)
+            for x, n, _ in puntos:
+                if x >= t:
+                    sonido("pop" if "pop" in estilo.sfx else "pluck", x + 0.05, num=n)
+            panel(t, dur)
     if plan.final:
         t = max(0.0, inicio_final(duracion, cta))
-        if pieza("etiqueta", t, DURACION_FINAL, lineas=_lineas(plan.final["texto"]), grande=True,
-                 check=bool(plan.final.get("check"))):
-            sonido("ding", t)
+        if pieza("cartel", t, DURACION_FINAL, lineas=_lineas(plan.final["texto"]), check=bool(plan.final.get("check"))):
+            sonido("ding", t + (0.45 if plan.final.get("check") else 0))
+            plano(t, DURACION_FINAL, "normal")
     if cta:
         pregunta = next((m.pregunta for m in plan.momentos if m.tipo == "comenta"), None)
         for tipo, t in tiempos_cta(plan, zonas, duracion).items():
@@ -141,118 +187,134 @@ def derivar(plan: Plan, zonas: dict, estilo: Estilo, duracion: float,
             if pieza("cta", t, DURACION_CTA, tipo=tipo, texto=pregunta if tipo == "comenta" else BURBUJA[tipo]):
                 piezas[-1].sfx = eventos_cta(tipo, t)
                 sfx.extend(piezas[-1].sfx)
-    ocupado = [(p.t, p.t + p.dur) for p in piezas if p.clase in ("etiqueta", "contador", "dato", "lupa", "cta")]
-    taps = 0
-    for m in (m for m in visuales if m.tipo in ("emoji", "icono")):
-        fin = min(m.t + DURACION[m.tipo], duracion)
-        lateral = any(a < fin and m.t < b for a, b in ocupado)
-        pos = dict(cy=330, cx=950 if lateral else 540, tam=170 if lateral else 220)
-        if m.tipo == "icono":
-            if pieza("icono", m.t, DURACION["icono"], icono=m.icono, **pos):
-                sonido_nuevo("icono", m.t)
-        elif pieza("emoji", m.t, DURACION["emoji"], emoji=m.emoji, **pos):
-            sonido("tap", m.t, freq=FREQS_TAP[taps % len(FREQS_TAP)])
-            taps += 1
+                plano(t, DURACION_CTA, "medio", blando=True)
+    hasta = (zonas.get("titulo") or {}).get("hasta") or 0.0
+    if hasta and not any(p.t0 < hasta for p in firmes):  # de cerca, el título caería sobre los ojos
+        firmes += [Plano(0, hasta / 2, "normal"), Plano(hasta / 2, hasta, "normal", 1.1)]
     sfx.sort(key=lambda e: e.t)
-    return Specs(piezas, sfx, _zooms(plan, zonas, estilo, duracion), estilo.musica if musica else None)
+    piezas.sort(key=lambda p: p.t)
+    libres = [p for p in blandos if not any(q.t0 < p.t1 and p.t0 < q.t1 for q in firmes)]
+    return Specs(piezas, sfx, sorted(firmes + libres, key=lambda p: p.t0), transiciones, golpes,
+                 estilo.musica if musica else None)
 
 
-def _zooms(plan: Plan, zonas: dict, estilo: Estilo, duracion: float) -> list[Zoom]:
-    if not zonas.get("franja_zoom"):
-        return []
-    zooms = []
-    alto = estilo.zoom_max
-    for m in sorted((m for m in plan.momentos if m.tipo == "zoom"), key=lambda m: m.t0):
-        t1 = min(m.t1, duracion)
-        if t1 - m.t0 > 0:
-            zooms.append(Zoom(m.t0, t1, alto, alto))
-            alto = 1 + (estilo.zoom_max - 1) / 2 if alto == estilo.zoom_max else estilo.zoom_max
-    punch = list(zooms)
-    zl = estilo.zoom_lento
-    # Si el título solapa la franja de zoom, el recorte movería el título ya grabado: sin zoom antes de que acabe.
-    desde = zonas["titulo"]["hasta"] if titulo_solapa_zoom(zonas) else 0
-    if zl > 0 and duracion > 2.5:
-        tiempos = [m.t0 if m.tipo == "zoom" else m.t for m in plan.momentos]
-        h = min([5.0, duracion] + [t for t in tiempos if t >= 2.5])
-        # un zoom de golpe dentro de la entrada+mantenido: se omiten (zooms solapados son ambiguos)
-        if not desde and not any(z.t0 < max(2.5, h) for z in punch):
-            zooms.append(Zoom(0, 2.5, 1, zl))
-            if h > 2.5:
-                zooms.append(Zoom(2.5, h, zl, zl))
-        ini = duracion - 3
-        if ini >= max(2.5, h, desde) and not any(z.t1 > ini for z in punch):
-            zooms.append(Zoom(ini, duracion, 1, zl))
-    return zooms
+def _listas(plan: Plan, duracion: float) -> list[tuple[float, float, list]]:
+    """(inicio, duración, puntos) de cada panel de lista. Los puntos seguidos comparten panel;
+    si entre dos pasa un rato, el panel se va y vuelve con los que ya se habían dicho."""
+    res = []
+    for lista in (1, 2):
+        ms = sorted((m for m in plan.momentos if m.tipo == "contador" and m.lista == lista), key=lambda m: m.t)
+        dichos: list = []
+        grupos: list[list] = []
+        for m in ms:
+            dichos.append((m.t, m.num, _lineas(m.texto)[0]))
+            if grupos and m.t - grupos[-1][1] <= PEGADA:
+                grupos[-1][1:] = [m.t, list(dichos)]
+            else:
+                grupos.append([m.t, m.t, list(dichos)])
+        for ini, ultimo, puntos in grupos:
+            res.append((ini, min(duracion, ultimo + DURACION["contador"]) - ini, puntos))
+    return res
 
 
-def _fps_overlay(fuente: Path) -> int:
-    n, _, d = componer._fps(fuente).partition("/")
-    return min(30, round(float(n) / float(d or 1)))
+def resolver(trabajo: Path) -> Specs:
+    """Deja en `montaje.json` todo lo que `montaje.Escena` necesita. Lo que no se puede
+    resolver (un clip que no baja, un texto que se pierde) se omite con su sonido."""
+    trabajo = Path(trabajo)
+    datos = json.loads((trabajo / "trabajo.json").read_text("utf-8"))
+    estilo, zonas = estilos.cargar(datos["estilo"]), datos["zonas"]
+    f = fuente.abrir(trabajo, datos)
+    ruta_pantalla = trabajo / "pantalla.json"
+    muestras = ocr.cargar(ruta_pantalla) if ruta_pantalla.exists() else None
+    specs = derivar(leer(trabajo / "plan.validado.json"), zonas, estilo, f.dur, muestras,
+                    zlib.crc32(trabajo.name.encode("utf-8")),
+                    musica=bool(datos.get("musica")))  # un trabajo antiguo no trae la clave: sin música
+    fallidas = []
+    creditos, usados = [], set()
+    clave = broll.leer_clave() if any(p.clase == "broll" for p in specs.piezas) else None
 
+    def rastrear(p: Pieza) -> list:
+        return rastreo.seguir(trabajo / "video.mp4", p.params["pantalla"], p.t, p.dur, FPS_RASTREO,
+                              p.params["caja"], zonas)
 
-@dataclass
-class RenderCtx:
-    video: Path
-    zonas: dict
-    carpeta_broll: Path
-    usados: set[int]
-    creditos: list[dict]
-    clave: str | None = None
-
-
-def _render_nueva(p: Pieza, estilo: Estilo, fps: int, destino: Path, ctx: RenderCtx) -> Path | None:
-    q = p.params
-    if p.clase in ("senalar", "lupa"):
-        cajas = callouts.seguir(ctx.video, q["pantalla"], p.t, p.dur, fps, q["caja"], ctx.zonas)
-        if sum(c is not None for c in cajas) < callouts.VISIBLE_MIN * fps:
-            log.warning("Pieza %s en t=%.1f omitida: el texto se pierde enseguida", p.clase, p.t)
-            return None
-        if p.clase == "senalar":
-            fr = callouts.frames_senalar(cajas, q["forma"], estilo.paleta, fps, ctx.zonas, p.t,
-                                         q["caja"].inclinacion)
-        else:
-            fr = callouts.frames_lupa(ctx.video, cajas, p.t, p.dur, ctx.zonas, estilo.paleta, fps)
-    elif p.clase == "broll":
-        clip = broll.obtener(q["buscar"], ctx.usados, ctx.carpeta_broll, ctx.clave)
-        if clip is None:
-            return None
-        fr = broll.frames_broll(clip.archivo, q["modo"], p.dur, ctx.zonas, estilo.paleta, fps,
-                                q.get("evitar"), p.t)
-        ruta = rotulos.render_slot(fr, destino, fps)  # el crédito solo cuenta si se renderizó
-        ctx.usados.add(clip.id)
-        ctx.creditos.append({"autor": clip.autor, "url": clip.url, "buscar": q["buscar"], "t": p.t})
-        return ruta
-    elif p.clase == "cta":
-        fr = cta.frames_cta(q["tipo"], q["texto"], p.dur, estilo.paleta, fps)
-    elif p.clase == "icono":
-        fr = graficos.frames_icono(q["icono"], p.dur, q["cx"], q["cy"], q["tam"], estilo.paleta, fps)
-    else:
-        fr = graficos.frames_dato(q["valor"], q["texto"], q["unidad"], p.dur, estilo.paleta, fps)
-    return rotulos.render_slot(fr, destino, fps)
-
-
-def _render_pieza(p: Pieza, estilo: Estilo, fps: int, destino: Path, ctx: RenderCtx) -> Path | None:
-    """`None` si la pieza se omite: los recursos nuevos nunca tumban el render."""
-    if p.clase in ("senalar", "lupa", "broll", "icono", "dato", "cta"):
+    senales = [p for p in specs.piezas if p.clase == "senalar"]
+    with ThreadPoolExecutor(3) as hilos:
+        rastros = {id(p): hilos.submit(rastrear, p) for p in senales}
+    for p in specs.piezas:
         try:
-            return _render_nueva(p, estilo, fps, destino, ctx)
-        except Exception as e:  # noqa: BLE001 — OCR, red, ffmpeg o clip malo: se omite
-            log.warning("Pieza %s en t=%.1f omitida: %s", p.clase, p.t, type(e).__name__)
-            destino.unlink(missing_ok=True)
-            return None
-    q = p.params
-    if p.clase == "etiqueta":
-        fr = rotulos.frames_etiqueta(q["lineas"], p.dur, estilo.paleta, fps,
-                                     grande=q.get("grande", False), check=q.get("check", False))
-    elif p.clase == "contador":
-        fr = rotulos.frames_contador(q["num"], q["texto"], p.dur, q["lado"], estilo.paleta, fps)
-    elif p.clase == "transicion":
-        fr = rotulos.frames_transicion(q["tipo"], p.dur, estilo.paleta, fps)
-    elif p.clase == "emoji":
-        fr = emojis.frames_emoji(q["emoji"], p.dur, q["cx"], q["cy"], q["tam"], fps)
+            if p.clase == "broll":
+                clip = broll.obtener(p.params["buscar"], usados, trabajo / "broll", clave)
+                if clip is None:
+                    raise ValueError("sin clip")
+                usados.add(clip.id)
+                creditos.append({"autor": clip.autor, "url": clip.url, "buscar": p.params["buscar"], "t": p.t})
+                p.params["clip"] = str(clip.archivo.resolve())
+            elif p.clase == "senalar":
+                cajas = rastros[id(p)].result()
+                if sum(c is not None for c in cajas) < rastreo.VISIBLE_MIN * FPS_RASTREO:
+                    raise ValueError("el texto se pierde enseguida")
+                p.params["cajas"] = [_a_fuente(f, p.t + i / FPS_RASTREO, c) for i, c in enumerate(cajas)]
+                p.params["fps"] = FPS_RASTREO
+                del p.params["caja"]
+        except Exception as e:  # noqa: BLE001 — OCR, red o clip malo: se omite y el resto sigue
+            log.warning("Pieza %s en t=%.1f omitida: %s", p.clase, p.t, e if isinstance(e, ValueError) else type(e).__name__)
+            fallidas.append(p)
+    sin = [e for p in fallidas for e in p.sfx]
+    specs.piezas = [p for p in specs.piezas if not any(p is x for x in fallidas)]
+    specs.sfx = [e for e in specs.sfx if not any(e is o for o in sin)]  # sin imagen, sin sonido
+    # el plano que pedía una pieza omitida tampoco se queda
+    specs.planos = [q for q in specs.planos if not any(q.modo in ("foco", "panel") and q.t0 == p.t for p in fallidas)]
+    _json(trabajo / "broll.json", creditos)
+    elenco = personas.Elenco(analizar_personas(trabajo, f), f.dur)
+    pedidos = [Plano(**{**asdict(q), "caja": _a_fuente(f, q.t0, q.caja) if q.caja else None}) for q in specs.planos]
+    planos = camara.dirigir(pedidos, f, elenco, _frases(trabajo), estilo.ritmo, estilo.sobrio,
+                            tuple(t for t, _ in specs.transiciones),
+                            # el título quemado y lo que se enseñe junto a la persona necesitan la imagen entera
+                            lambda a, b: a < ((zonas.get("titulo") or {}).get("hasta") or 0.0)
+                            or bool(muestras and ocr.hay_texto(muestras, a, b)))
+    _json(trabajo / "montaje.json", {
+        "piezas": [{"clase": p.clase, "t": p.t, "dur": p.dur, "params": p.params} for p in specs.piezas],
+        "planos": [asdict(p) for p in planos], "transiciones": specs.transiciones, "golpes": specs.golpes})
+    return specs
+
+
+def _json(ruta: Path, datos) -> None:
+    if datos:
+        ruta.write_text(json.dumps(datos, ensure_ascii=False, indent=1), "utf-8")
     else:
-        fr = emojis.frames_vineta(p.dur, fps)
-    return rotulos.render_slot(fr, destino, fps)
+        ruta.unlink(missing_ok=True)
+
+
+def _a_fuente(f: fuente.Fuente, t: float, caja):
+    """Una caja (x, y, ancho, alto) leída en el short, en píxeles de la fuente."""
+    if caja is None:
+        return None
+    e = camara.base(f, t)
+    x, y = camara.fuente_de(e, caja[0], caja[1])
+    return x, y, caja[2] / e.escala, caja[3] / e.escala
+
+
+def _frases(trabajo: Path) -> list[float]:
+    """Dónde empieza cada frase o cada pausa: buenos sitios para cambiar de plano."""
+    palabras = [Palabra(**p) for p in json.loads((trabajo / "palabras.json").read_text("utf-8"))]
+    return [b.inicio for a, b in zip(palabras, palabras[1:])
+            if a.texto.rstrip().endswith((".", "?", "!", ",", ":", ";")) or b.inicio - a.fin > 0.25]
+
+
+def _sin_caras(_img) -> list:
+    return []
+
+
+def analizar_personas(trabajo: Path, f: fuente.Fuente) -> personas.Analisis:
+    """Las caras del vídeo, de `personas.json` o recién buscadas."""
+    ruta = Path(trabajo) / "personas.json"
+    if not ruta.exists():
+        try:
+            personas.analizar(f, ruta, personas.leer_caras if personas.disponible() else _sin_caras)
+        except RuntimeError as error:  # Vision colgado: sin caras se monta igual, con menos planos
+            log.warning("Sin análisis de caras: %s", error)
+            personas.analizar(f, ruta, _sin_caras)
+    return personas.cargar(ruta)
 
 
 def _pista_musica(m: dict | None, estilo_id: str, duracion: float, tmp: Path,
@@ -274,42 +336,19 @@ def _pista_musica(m: dict | None, estilo_id: str, duracion: float, tmp: Path,
 
 
 def renderizar(trabajo: Path, borrador: bool = False) -> Path:
-    trabajo = Path(trabajo)
-    datos = json.loads((trabajo / "trabajo.json").read_text("utf-8"))
-    estilo = estilos.cargar(datos["estilo"])
-    zonas = datos["zonas"]
-    plan = leer(trabajo / "plan.validado.json")
-    video = trabajo / "video.mp4"
-    duracion = float(componer._duracion(video))
-    ruta_pantalla = trabajo / "pantalla.json"
-    muestras = ocr.cargar(ruta_pantalla) if ruta_pantalla.exists() else None
-    specs = derivar(plan, zonas, estilo, duracion, muestras, zlib.crc32(trabajo.name.encode("utf-8")),
-                    musica=bool(datos.get("musica")))  # un trabajo antiguo no trae la clave: sin música
+    trabajo = Path(trabajo).resolve()
+    specs = resolver(trabajo)
+    estilo_id = json.loads((trabajo / "trabajo.json").read_text("utf-8"))["estilo"]
+    origen = trabajo / "video.mp4"
+    duracion = float(componer._duracion(origen))
     tmp = trabajo / "tmp"
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir()
-    fps = _fps_overlay(video)
-    ctx = RenderCtx(video, zonas, trabajo / "broll", set(), [], broll.leer_clave())
-    overlays, omitidos = [], []
-    for i, p in enumerate(specs.piezas):
-        ruta = _render_pieza(p, estilo, fps, tmp / f"slot_{i:02d}.mov", ctx)
-        if ruta is not None:
-            overlays.append(Overlay(ruta, p.t, p.dur))
-        else:
-            omitidos.extend(p.sfx)
-    specs.sfx = [e for e in specs.sfx if not any(e is o for o in omitidos)]  # sin imagen, sin sonido
-    creditos = trabajo / "broll.json"
-    if ctx.creditos:
-        creditos.write_text(json.dumps(ctx.creditos, ensure_ascii=False, indent=2), "utf-8")
-    else:
-        creditos.unlink(missing_ok=True)
     pista_sfx = sonidos.pista(specs.sfx, duracion, tmp / "sfx.wav")
-    pista_musica = _pista_musica(specs.musica, estilo.id, duracion, tmp, trabajo.name)
-    franja = tuple(zonas["franja_zoom"]) if zonas.get("franja_zoom") else None
-    salida = trabajo / "salida.mp4"
-    componer.componer(video, salida, overlays, franja, specs.zooms, [pista_sfx], pista_musica,
-                      specs.musica["db"] if specs.musica else 0.0, borrador=borrador)
-    return salida
+    pista_musica = _pista_musica(specs.musica, estilo_id, duracion, tmp, trabajo.name)
+    audio = componer.sonido(origen, tmp / "audio.m4a", [pista_sfx], pista_musica,
+                            specs.musica["db"] if specs.musica else 0.0, borrador)
+    return componer.unir(montaje.video(trabajo, tmp, borrador), audio, trabajo / "salida.mp4")
 
 
 def main(argv: list[str]) -> int:

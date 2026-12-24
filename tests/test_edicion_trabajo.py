@@ -4,18 +4,14 @@ import os
 import shutil
 import subprocess
 
-import pytest
-from PIL import Image
-
 from videopipeline import subtitles
 from videopipeline.edicion import entregar as ent
 from videopipeline.edicion.entregar import entregar
 from videopipeline.edicion.preparar import preparar
-from videopipeline.edicion.verificar import hoja
 from videopipeline.subtitles import Palabra
 
 ZONAS = {"contenido": [0, 1920], "subtitulos": None, "titulo": {"y": [0, 100], "hasta": 2.5},
-         "franja_zoom": [100, 1800], "graficos_hasta": 1500}
+         "graficos_hasta": 1500}
 
 
 def _trabajo(tmp_path, video, estilo="formal", palabras=True, **extra):
@@ -53,7 +49,7 @@ def test_preparar_seccion_publico(tmp_path, video_vertical):
     t = _trabajo(tmp_path, video_vertical, marca="  Hablo a pymes\n")
     txt = preparar(t).read_text("utf-8")
     assert "## Público\nHablo a pymes\n" in txt
-    assert txt.index("## Zonas") < txt.index("## Público")
+    assert txt.index("## Quién se ve") < txt.index("## Público")
 
 
 def test_preparar_sin_marca(tmp_path, video_vertical):
@@ -185,14 +181,11 @@ def test_contexto_transcribe_si_falta_palabras(tmp_path, video_vertical, monkeyp
     assert llamadas == [("video.mp4", "es")] and (t / "palabras.json").exists()
 
 
-def test_hoja_de_verificacion(tmp_path, video_vertical):
-    t = _trabajo(tmp_path, video_vertical)
-    shutil.copy(video_vertical, t / "salida.mp4")
-    (t / "plan.validado.json").write_text(json.dumps({"momentos": [
-        {"tipo": "etiqueta", "t": 1.0, "palabra": "x", "texto": ["A"]},
-        {"tipo": "zoom", "t0": 1.0, "t1": 2.5}]}))
-    with Image.open(hoja(t)) as im:
-        assert im.size == (270 * 5, 480)  # 0.5, etiqueta, zoom, CTA de seguir y el último
+def test_sin_base_limpia_no_se_ofrece_lo_que_la_necesita(tmp_path, video_vertical):
+    from videopipeline.edicion.plan import DE_BASE_LIMPIA
+    txt = preparar(_trabajo(tmp_path, video_vertical, estilo="divertido")).read_text("utf-8")
+    tipos = next(l for l in txt.splitlines() if l.startswith("- tipos permitidos")).split(": ")[1].split(", ")
+    assert "etiqueta" in tipos and not set(tipos) & set(DE_BASE_LIMPIA)
 
 
 def _listo(tmp_path, video):

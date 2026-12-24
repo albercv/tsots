@@ -4,12 +4,15 @@ import json
 import math
 import shutil
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from videopipeline import subtitles
 from videopipeline.config import ENCUADRES, PipelineConfig
-from videopipeline.edicion import broll, cta, graficos, numeros, pantalla, estilos, zonas as zonas_edicion
-from videopipeline.edicion.plan import ventana_comenta
+from videopipeline.edicion import (broll, cta, estilos, fuente, iconos, numeros, pantalla, personas,
+                                   zonas as zonas_edicion)
+from videopipeline.edicion.plan import DE_BASE_LIMPIA, SEG_POR_BROLL, ventana_comenta
+from videopipeline.edicion.renderizar import analizar_personas
 from videopipeline.edicion.componer import _duracion
 from videopipeline.subtitles import Palabra
 
@@ -49,6 +52,10 @@ def _techo(t: float) -> str:  # inicio de ventana: redondea hacia dentro (arriba
 
 def _suelo(t: float) -> str:  # fin de ventana o inicio de seguir: redondea hacia abajo
     return f"{math.floor(round(t * 100, 6)) / 100:.2f}"
+
+
+def _quien(n: int) -> str:
+    return {0: "nadie en grande (pantalla, objetos u otra imagen)", 1: "una persona hablando"}.get(n, f"{n} personas")
 
 
 def _num(v: float) -> str:
@@ -99,9 +106,13 @@ def preparar(trabajo: Path) -> Path:
     zonas = datos["zonas"]
     dur = float(_duracion(trabajo / "video.mp4"))
     maximo = math.ceil(estilo.densidad_max * dur)
-    zoom = zonas.get("franja_zoom") is not None and "zoom" in estilo.tipos
+    f = fuente.abrir(trabajo, datos)
+    tipos = {*estilo.tipos, "comenta"} - (set() if f.limpia else set(DE_BASE_LIMPIA))
     desde = (zonas.get("titulo") or {}).get("hasta", 0) if zonas.get("titulo") else 0
-    muestras = _leer_pantalla(trabajo, datos["zonas"])
+    with ThreadPoolExecutor(2) as hilos:  # las dos recorren el vídeo entero
+        lectura = hilos.submit(_leer_pantalla, trabajo, zonas)
+        caras = hilos.submit(analizar_personas, trabajo, f)
+        muestras, elenco = lectura.result(), personas.Elenco(caras.result(), f.dur)
     en_pantalla = ("- no disponible",) if muestras is None else tuple(
         f"{c.t0:.2f}-{c.t1:.2f} «{c.visible}» (dicha «{c.palabra}» en {c.t_palabra:.2f})"
         for c in pantalla.coincidencias(muestras, palabras)) or ("- ninguna",)
@@ -121,16 +132,16 @@ def preparar(trabajo: Path) -> Path:
         "# Contexto del vídeo", "",
         "## Estilo",
         f"- id: {estilo.id}",
-        f"- tipos permitidos: {', '.join(sorted({*estilo.tipos, 'comenta'}))}",
+        f"- tipos permitidos: {', '.join(sorted(tipos))}",
         f"- máximo: como mucho {maximo} momentos en este vídeo (sin contar zoom); duración {dur:.2f} s",
         f"- emojis: {'sí' if 'emoji' in estilo.tipos else 'no'}",
         f"- lectura de pantalla: {'no' if muestras is None else 'sí'}",
-        "- B-roll: " + ("disponible" if broll.hay_clave() else "no disponible (falta la clave de Pixabay)"),
+        "- B-roll: " + (f"disponible, como mucho {math.ceil(dur / SEG_POR_BROLL)}" if broll.hay_clave()
+                        else "no disponible (falta la clave de Pixabay)"),
         f"- CTA: {megusta}; comentar: {comentar}; seguir ocupa desde el segundo {_suelo(seguir)}; "
         f"el `final`, si lo pones, acaba en el segundo {_suelo(seguir)}",
-        "", "## Zonas",
-        f"- zoom: {'posible' if zoom else 'no disponible'}",
         f"- gráficos permitidos desde el segundo {desde:g}",
+        "", "## Quién se ve", *(f"- {a:.1f}-{b:.1f} {_quien(n)}" for a, b, n in elenco.tramos()),
         "",
         "## Público", (datos.get("marca") or "").strip() or "- sin contexto de marca", "",
     ]
@@ -138,7 +149,7 @@ def preparar(trabajo: Path) -> Path:
     if caption.exists():
         lineas += ["## Caption", caption.read_text("utf-8").strip(), ""]
     lineas += ["## En pantalla", *en_pantalla, "", "## Números dichos", *dichos, "",
-               "## Iconos", ", ".join(graficos.ICONOS), ""]
+               "## Iconos", ", ".join(iconos.ICONOS), ""]
     lineas += ["## Frases", *_frases(palabras), "",
                "## Palabras", *(f"{p.inicio:.2f} {p.texto}" for p in palabras), ""]
     destino = trabajo / "contexto.md"

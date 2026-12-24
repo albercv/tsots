@@ -1,16 +1,12 @@
-"""B-roll de Pixabay: búsqueda, caché, llavero y dibujo (sin red real)."""
-import json
+"""B-roll de Pixabay: búsqueda, caché y llavero (sin red real)."""
+import io
 import logging
-import subprocess
 
 import httpx
 import pytest
+from PIL import Image
 
 from videopipeline.edicion import broll
-from videopipeline.edicion.componer import FFMPEG
-from videopipeline.edicion.estilos import Paleta
-
-PALETA = Paleta((255, 200, 0), (0, 0, 0, 200), (255, 255, 255), ("x", 40))
 
 
 def _rend(w, h, n):
@@ -22,15 +18,6 @@ def _video(id, dur, vers=None, autor="Ana"):
     vers = vers or {"large": (1920, 1080), "medium": (1280, 720), "small": (640, 360)}
     return {"id": id, "duration": dur, "user": autor, "pageURL": f"https://pixabay.com/videos/{id}/",
             "videos": {k: _rend(w, h, f"{id}-{k}") for k, (w, h) in vers.items()}}
-
-
-@pytest.fixture
-def clip_mp4(tmp_path):
-    ruta = tmp_path / "clip.mp4"
-    subprocess.run([FFMPEG, "-y", "-v", "error", "-f", "lavfi", "-i",
-                    "testsrc2=size=320x568:rate=10:duration=1", "-pix_fmt", "yuv420p", str(ruta)],
-                   check=True)
-    return ruta
 
 
 def _cliente(videos=None, estado=200, peticiones=None, mp4=b"MP4"):
@@ -140,59 +127,21 @@ def test_probar_clave():
     assert broll.probar_clave("K", cliente=_cliente(estado=401)) is False
 
 
-def test_frames_tapa_respeta_subtitulos(clip_mp4):
-    z = {"subtitulos": [1269, 1440], "graficos_hasta": 700}
-    f = list(broll.frames_broll(clip_mp4, "tapa", 1.0, z, PALETA, 10))
-    assert len(f) == 10 and f[0].size == (1080, 1920)
-    m = f[5]
-    assert m.getpixel((540, 600))[3] == 255 and m.getpixel((540, 1269))[3] == 0
-    assert m.getpixel((540, 1268))[3] == 255
-    assert f[0].getpixel((540, 600))[3] < 255  # fundido de entrada
-    entera = list(broll.frames_broll(clip_mp4, "tapa", 1.0, {"subtitulos": None}, PALETA, 10))
-    assert entera[5].getpixel((540, 1900))[3] == 255
-    banner = list(broll.frames_broll(clip_mp4, "tapa", 1.0,
-                                     {"subtitulos": None, "banner": [1480, 1571]}, PALETA, 10))
-    assert banner[5].getpixel((540, 1479))[3] == 255 and banner[5].getpixel((540, 1480))[3] == 0
+def test_antes_los_que_llevan_las_palabras_de_la_busqueda():
+    otro, bueno = _video(1, 10), _video(2, 10)
+    otro["tags"], bueno["tags"] = "sea, beach", "Office, busy, people"
+    cands = broll._candidatos([otro, bueno], "busy open office")
+    assert [(c["id"], c["aciertos"]) for c in cands] == [(2, 2), (1, 0)]
 
 
-def _tarjeta(frame):
-    """(y0, y1, alto) de la parte opaca de la ventana (sin la sombra)."""
-    caja = frame.getchannel("A").point(lambda v: 255 if v > 200 else 0).getbbox()
-    return caja[1], caja[3], caja[3] - caja[1]
-
-
-Z_CENTRAL = {"subtitulos": [1269, 1440], "titulo": None, "graficos_hasta": 1068}
-
-
-def test_frames_ventana_en_zona_superior(clip_mp4):
-    m = list(broll.frames_broll(clip_mp4, "ventana", 1.0, Z_CENTRAL, PALETA, 10))[5]
-    y0, y1, alto = _tarjeta(m)
-    assert 120 <= y0 and y1 <= 1068 and alto <= broll.VENTANA_ALTO
-    assert m.getpixel((5, 400))[3] == 0 and m.getpixel((540, 100))[3] == 0
-
-
-@pytest.mark.parametrize("evitar", [(184, 700), (700, 1000), (300, 400), (1100, 1200)])
-def test_frames_ventana_no_tapa_el_texto(clip_mp4, evitar):
-    m = list(broll.frames_broll(clip_mp4, "ventana", 1.0, Z_CENTRAL, PALETA, 10, evitar=evitar))[5]
-    y0, y1, alto = _tarjeta(m)
-    assert y1 <= evitar[0] or y0 >= evitar[1], (y0, y1)  # nunca sobre el texto
-    assert 120 <= y0 and y1 <= 1068 and 0 < alto <= broll.VENTANA_ALTO
-
-
-def test_frames_ventana_bajo_el_titulo(clip_mp4):
-    z = {**Z_CENTRAL, "titulo": {"y": [154, 407], "hasta": 5.0}}
-    y0, _, _ = _tarjeta(list(broll.frames_broll(clip_mp4, "ventana", 1.0, z, PALETA, 10, t=4.0))[5])
-    assert y0 >= 407
-    y0, _, _ = _tarjeta(list(broll.frames_broll(clip_mp4, "ventana", 1.0, z, PALETA, 10, t=6.0))[5])
-    assert y0 < 407
-
-
-def test_frames_ventana_sin_sitio_falla(clip_mp4):
-    with pytest.raises(ValueError):
-        list(broll.frames_broll(clip_mp4, "ventana", 1.0, Z_CENTRAL, PALETA, 10, evitar=(184, 850)))
-
-
-def test_hueco_ventana_comparte_calculo():
-    assert broll.hueco_ventana(Z_CENTRAL, 0.0, None)[2] == broll.VENTANA_ALTO
-    with pytest.raises(ValueError):
-        broll.hueco_ventana(Z_CENTRAL, 0.0, (184, 850))
+def test_salta_los_clips_oscuros(tmp_path):
+    def jpg(nivel):
+        b = io.BytesIO()
+        Image.new("RGB", (32, 18), (nivel,) * 3).save(b, "JPEG")
+        return b.getvalue()
+    minis = {"/negro.jpg": jpg(8), "/claro.jpg": jpg(140)}
+    cliente = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=minis[r.url.path])))
+    negro, claro = ({"id": n, "mini": f"https://cdn.pixabay.com/{n}.jpg"} for n in ("negro", "claro"))
+    assert broll._con_luz([negro, claro], cliente)["id"] == "claro"
+    assert broll._con_luz([negro], cliente)["id"] == "negro"  # mejor uno oscuro que ninguno
+    assert broll._con_luz([], cliente) is None

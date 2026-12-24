@@ -20,9 +20,9 @@ class Estilo:
     id: str
     densidad_max: float  # momentos por segundo
     tipos: frozenset[str]
-    transiciones: str  # letras permitidas, p. ej. "ABCDEFG"
-    zoom_max: float
-    zoom_lento: float
+    transiciones: tuple[str, ...]  # se turnan en este orden: latigazo, zoom, destello, glitch
+    ritmo: tuple[float, float]  # s entre cambios de plano automáticos
+    sobrio: bool  # sin rebotes ni giros, y la cámara se desliza en vez de cortar
     sfx: dict[str, float]  # ganancia en dB por tipo de efecto
     musica: dict | None  # {"bpm", "db", "progresion", "fade_out"}
     paleta: Paleta
@@ -36,6 +36,6 @@ def cargar(id: str) -> Estilo:
     paleta = Paleta(tuple(p["acento"]), tuple(p["fondo"]), tuple(p["texto"]), tuple(p["fuente"]))
     return Estilo(
         id=id, densidad_max=d["densidad_max"], tipos=frozenset(d["tipos"]),
-        transiciones=d["transiciones"], zoom_max=d["zoom_max"], zoom_lento=d["zoom_lento"],
+        transiciones=tuple(d["transiciones"]), ritmo=tuple(d["ritmo"]), sobrio=d["sobrio"],
         sfx=d["sfx"], musica=d["musica"], paleta=paleta,
     )

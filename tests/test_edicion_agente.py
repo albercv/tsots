@@ -190,7 +190,7 @@ def _skill():
 def test_skill_tiene_tabla_de_decision():
     s = _skill()
     for x in ("senalar", "lupa", "broll", "icono", "dato", "## En pantalla", "## Números dichos",
-              "## Iconos", "Sugerencia", "## Elegir el recurso"):
+              "## Iconos", "Sugerencia", "## Cómo se monta", "frase", "comparar", "verificacion-1.jpg"):
         assert x in s, x
 
 

@@ -393,8 +393,8 @@ nunca hace fallar el vídeo: se guarda igual, con un aviso.
 ## Editar shorts y vídeos verticales con Claude
 
 Claude puede editar cada short, o el propio final de un vídeo cuando es
-vertical 1080×1920: rótulos, contadores, emojis, transiciones, zooms y
-sonidos, en el estilo que elijas. El original queda intacto donde estaba.
+vertical 1080×1920: movimientos de cámara, frases gigantes, comparaciones,
+listas, B-roll, emojis, transiciones y sonidos, en el estilo que elijas. El original queda intacto donde estaba.
 
 - En el panel de Shorts marca **Editar con Claude** y elige el **Estilo**
   (Divertido / Formal / Académico). Es un único ajuste para todo el lote de
@@ -422,11 +422,11 @@ sonidos, en el estilo que elijas. El original queda intacto donde estaba.
   `lanzador/edicion/procesar_pendientes.sh`. Este ejecuta `claude -p
   --model claude-sonnet-5-6` una vez por trabajo, uno tras otro, con un
   límite de 1200 s por trabajo (`TSOTS_EDICION_LIMITE`). Claude solo decide
-  los momentos; rótulos, contadores, emojis, transiciones, zooms y sonidos
-  salen de código, y el código renderiza. El resultado se comprueba y se
+  los momentos, mira hojas de fotogramas del resultado y corrige su plan;
+  todo lo que se ve sale de código, y el código renderiza. El resultado se comprueba y se
   guarda como `NN - título.editado.mp4` junto al original; en un vídeo, es
-  `<final>.editado.mp4` junto al final (el final limpio nunca se toca). Un
-  short de 112 s tardó unos 2-3 minutos.
+  `<final>.editado.mp4` junto al final (el final limpio nunca se toca). Los
+  shorts de 60-75 s tardaron 3-4 minutos cada uno.
 - **Avance en la cola:** debajo de la fila del vídeo (también en la edición del propio vídeo) una barra muestra
   cuántos shorts van, en qué paso está el actual (preparando, Claude decide,
   validando, montando el vídeo, revisando) y el tiempo que falta, estimado
@@ -440,13 +440,18 @@ sonidos, en el estilo que elijas. El original queda intacto donde estaba.
 - **Llamadas a la acción:** cada short editado lleva tres llamadas a la
   acción animadas: me gusta, comentar (con una pregunta sobre el momento más
   polémico) y Sígueme.
-- **Recursos explicativos:** además de rótulos y contadores, Claude puede
-  señalar un texto que ya sale en pantalla (círculo, flecha o subrayado),
-  ampliar un texto pequeño en una tarjeta con lupa, tapar la imagen o ponerse
-  en una ventana con B-roll gratuito de Pixabay (modo «tapa» a pantalla completa
-  si no hay nada escrito en pantalla, modo «ventana» si lo hay), añadir iconos
-  para ideas abstractas y tarjetas de dato para los números que oye. Elige el
-  mejor para cada momento.
+- **Cámara:** cada short se monta otra vez desde el vídeo limpio, sin
+  subtítulos, así que la cámara puede pasar de un plano abierto a un primer
+  plano de quien habla, apartarse para un gráfico y volver, y los subtítulos
+  quedan nítidos encima. Si el vídeo procesado ya no está (o es un vídeo
+  suelto), se edita el short acabado tal cual: sin movimientos de cámara,
+  frases gigantes ni texto ampliado.
+- **Recursos visuales:** Claude elige el mejor para cada momento: frases
+  gigantes que salen palabra a palabra, comparaciones «esto o aquello»,
+  listas que se van llenando, cifras animadas, rótulos, títulos detrás de la
+  cabeza de quien habla, iconos, emojis, textos de la pantalla señalados
+  (círculo, flecha o subrayado) o ampliados, y B-roll gratuito de Pixabay, a
+  pantalla completa o en la mitad de arriba con quien habla debajo.
   - **Clave de Pixabay (gratis):** para el B-roll, pulsa el botón **Pixabay…**
     de los ajustes y pega tu clave (inicia sesión y cópiala en
     https://pixabay.com/api/docs/). El contenido de Pixabay es de uso gratuito,
@@ -456,9 +461,9 @@ sonidos, en el estilo que elijas. El original queda intacto donde estaba.
     `requirements.txt`). Si actualizas desde una versión anterior, vuelve a
     ejecutar `instalar.command` (o `pip install -r requirements.txt` en el
     entorno de la app, `.venv-clearvoice`) para instalarlo. Sin él no se lee la
-    pantalla y Claude no puede señalar textos ni ampliarlos con la lupa. Si
-    Vision no responde en 30 s, ese short se edita sin lectura de pantalla en
-    lugar de parar la cola.
+    pantalla, Claude no puede señalar textos ni ampliarlos con la lupa y la
+    cámara no sabe dónde están las caras. Si Vision no responde en 30 s, ese
+    short se edita sin él en lugar de parar la cola.
   - **Créditos del B-roll:** los clips usados se guardan en el `broll.json`
     del trabajo.
 - **Música de fondo:** está apagada; se activa con la casilla **Música de
