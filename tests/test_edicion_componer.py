@@ -25,15 +25,16 @@ def _wav(destino: Path, dur: float = 4) -> Path:
 
 
 @pytest.mark.parametrize("musica", [False, True])
-def test_loudness_final(video_vertical, tmp_path, musica):
-    sal = sonido(video_vertical, tmp_path / "a.m4a", [_wav(tmp_path / "x.wav", 1)],
-                 _wav(tmp_path / "m.wav") if musica else None, -14.0)
+def test_loudness_final(tmp_path, musica):
+    # Un tono fijo: la voz de `say` cambia en cada Mac y, en 4 s, mueve la medida casi 2 LUFS.
+    sal = sonido(_wav(tmp_path / "voz.wav", 12), tmp_path / "a.m4a", [_wav(tmp_path / "x.wav", 1)],
+                 _wav(tmp_path / "m.wav", 12) if musica else None, -14.0)
     err = subprocess.run(
         [FFMPEG, "-nostats", "-i", str(sal), "-af", "ebur128", "-f", "null", "-"],
         capture_output=True, text=True, check=True).stderr
     lufs = float(re.findall(r"I:\s+(-?\d+\.\d+) LUFS", err)[-1])
     assert -15.5 < lufs < -13.5
-    assert abs(float(_sonda(sal, "a:0", "duration")) - 4) < 0.1
+    assert abs(float(_sonda(sal, "a:0", "duration")) - 12) < 0.1
 
 
 def test_efectos_pasados_del_final_no_alargan(video_vertical, tmp_path):
