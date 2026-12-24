@@ -7,13 +7,11 @@ from videopipeline.titulo import DURACION, MARGEN_SUPERIOR_VERTICAL, TAMANO_VERT
 from videopipeline.vertical import (ALTO_VERTICAL, ANCHO_VERTICAL, ancho_ventana_cara,
                                    banner_vertical)
 
-MIN_FRANJA = 200
-
 
 def calcular(config: PipelineConfig, encuadre: str, resolucion_fuente: tuple[int, int],
              con_titulo: bool, banner: Path | None = None) -> dict:
-    """Con `banner` (la imagen de los shorts, ya quemada), su franja: ni el
-    zoom ni los gráficos llegan a ella, y se tapa como los subtítulos."""
+    """Con `banner` (la imagen de los shorts, ya quemada), su franja: los
+    gráficos no llegan a ella."""
     ancho, alto = resolucion_fuente
     franja_banner = None
     if banner:
@@ -37,14 +35,6 @@ def calcular(config: PipelineConfig, encuadre: str, resolucion_fuente: tuple[int
         lineas = 2 if PRESETS[config.diseno].tipo == "frases" else 1
         subtitulos = [y1 - round(0.85 * fuente) - (lineas - 1) * round(1.2 * fuente), y1]
 
-    franja = None
-    if contenido[1] > 0:  # a marco completo no hay franja de vídeo reencuadrable
-        fin = min(contenido[1] + contenido[3], tope)
-        if subtitulos:
-            fin = min(fin, subtitulos[0])
-        if fin - contenido[1] >= MIN_FRANJA:
-            franja = [contenido[1], fin]
-
     titulo = None
     if con_titulo:
         y0 = round(MARGEN_SUPERIOR_VERTICAL * ALTO_VERTICAL)
@@ -55,5 +45,5 @@ def calcular(config: PipelineConfig, encuadre: str, resolucion_fuente: tuple[int
     else:
         graficos_hasta = (subtitulos[0] if subtitulos else round(ALTO_VERTICAL * 0.6)) - (fuente if subtitulos else 0)
     return {"contenido": contenido, "subtitulos": subtitulos, "titulo": titulo,
-            "franja_zoom": franja, "graficos_hasta": min(graficos_hasta, tope),
+            "graficos_hasta": min(graficos_hasta, tope),
             "banner": franja_banner}

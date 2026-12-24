@@ -17,15 +17,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 VENTANA_S = 6 * 3600  # una tanda terminada se sigue mostrando estas horas
-SEGUNDOS_POR_DEFECTO = 120.0  # por short, sin ninguno hecho en la tanda
+SEGUNDOS_POR_DEFECTO = 200.0  # por short, sin ninguno hecho en la tanda
 BLOQUEO_VIGENTE_S = 180 * 60  # como el script: un bloqueo más viejo es de un agente muerto
 _MARGEN_TANDA_S = 300  # trabajos de una tanda encolados con estos segundos de diferencia
 
 # (fichero que la marca, fase, fracción del short hecha), de la más avanzada a la menos
 _FASES = (
-    ("salida.mp4", "revisando", 0.85),
-    ("plan.validado.json", "montando", 0.55),
-    ("plan.json", "validando", 0.45),
+    ("tmp", "montando", 0.8),
+    ("verificacion-1.jpg", "revisando", 0.5),
+    ("plan.json", "validando", 0.4),
     ("contexto.md", "decide", 0.2),
 )
 _FASE_INICIAL = ("preparando", 0.05)

@@ -3,10 +3,9 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from .i18n import _
 from .steps import PasoFallido, _binario, ffmpeg_con_ass, resolucion_video
 from .subtitles import Bloque, Palabra, agrupar, generar_ass
-
-_TEXTO_EJEMPLO = ("Así", "se", "ven", "tus", "subtítulos")
 
 
 def extraer_frame(video: Path, destino_png: Path,
@@ -33,14 +32,17 @@ def extraer_frame(video: Path, destino_png: Path,
     )
 
 
+def _palabras_ejemplo() -> list[Palabra]:
+    return [
+        Palabra(texto=texto, inicio=0.2 * i, fin=0.2 * i + 0.2)
+        for i, texto in enumerate(_("Así se ven tus subtítulos").split())
+    ]
+
+
 def renderizar_preview(frame_png: Path, preset_id: str, posicion: int,
                        tamano: int, destino_png: Path) -> None:
     resolucion = resolucion_video(frame_png)
-    palabras = [
-        Palabra(texto=texto, inicio=0.2 * i, fin=0.2 * i + 0.2)
-        for i, texto in enumerate(_TEXTO_EJEMPLO)
-    ]
-    bloques = agrupar(palabras, preset_id)
+    bloques = agrupar(_palabras_ejemplo(), preset_id)
     # El frame se quema en t=0: el primer bloque debe estar en pantalla.
     muestra = bloques[0]
     muestra = Bloque(palabras=muestra.palabras, inicio=0.0, fin=2.0)

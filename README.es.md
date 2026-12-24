@@ -125,7 +125,7 @@ SIN_DOCK=1 ./instalar.command     # sin icono en el Dock
      verde, Impacto, amarillo, minimalista, caja negra y caja blanca),
      posición, tamaño, idioma y tamaño del modelo Whisper. La pestaña
      **Previsualización** te enseña cómo quedan sobre un fotograma real del
-     vídeo seleccionado.
+     vídeo seleccionado, con texto de ejemplo en el idioma de la aplicación.
    - **Título al inicio** (casilla de la sección Subtítulos, activada por
      defecto): 3 a 5 palabras clave del vídeo, grandes y arriba, durante sus
      5 primeros segundos. Las escribe Ollama, con el mismo modelo del caption,
@@ -136,13 +136,23 @@ SIN_DOCK=1 ./instalar.command     # sin icono en el Dock
      vez puede descargar el modelo Whisper) y lo recodifica; desmárcala para
      evitarlo.
    - **Caption SEO**: genera `nombre_limpio.md` con título, caption y
-     los 5 hashtags que mejor describen lo que se dice en el vídeo. **Marca…** guarda un
-     texto con quién eres, tu tono y tu llamada a la acción para que el
-     texto suene a ti. Los hashtags no salen de ahí, solo de lo que se dice
-     en el vídeo: aunque la marca pida hashtags fijos, no se ponen si el
-     vídeo no los menciona. **Modelo** lista los modelos de Ollama instalados en
-     tu Mac; los que no caben en memoria aparecen deshabilitados y el
-     tooltip dice por qué.
+     los 5 hashtags que mejor describen lo que se dice en el vídeo. El caption
+     y el post de X los redacta el modelo con tus palabras: reutiliza lo que
+     dices en el vídeo, y la app revisa que el texto no tenga los rasgos de la
+     escritura de una IA (frases de plantilla, «no solo… sino», relleno, ritmo
+     uniforme, poco sacado del vídeo) y se lo pide otra vez hasta dos veces.
+     Lo que aun así suena a IA se sustituye por frases tuyas, literales. Así
+     que arrastra tu forma de hablar y las erratas de la transcripción (se
+     corrigen con **Términos…**). El título y los hashtags son siempre del
+     modelo. Ningún detector puede prometer que un texto pase por humano:
+     compruébalo con el tuyo.
+     **Marca…** guarda dos textos: quién eres y a quién hablas (orienta el
+     título) y el **cierre**, que se pega tal cual al final del caption y del
+     post de LinkedIn (aquí va tu llamada a la acción). Los hashtags salen
+     solo de lo que se dice en el vídeo: aunque la marca pida hashtags fijos,
+     no se ponen si el vídeo no los menciona. **Modelo** lista los modelos de
+     Ollama instalados en tu Mac; los que no caben en memoria aparecen
+     deshabilitados y el tooltip dice por qué.
    - **Blog** y **LinkedIn** (dos casillas en la sección Caption SEO, una
      independiente de la otra): al terminar, **Blog** prepara una carpeta
      para el borrador de un artículo del blog y **LinkedIn** un post con
@@ -273,8 +283,8 @@ tiene algo de lo que marcaste, abre **Pasos ya hechos** antes de empezar:
 
 Los ajustes de lo que se rehace sin que lo pidas (los subtítulos tras
 recortar, un vertical desactualizado) son los guardados para ese vídeo:
-estilo, idioma, modelo de Whisper y encuadre. El glosario y el contexto de
-marca son siempre los de ahora.
+estilo, idioma, modelo de Whisper y encuadre. El glosario, el contexto de
+marca y el cierre son siempre los de ahora.
 
 **Olvidar este vídeo** borra la ficha de la fila seleccionada (base, audio
 limpio, transcripción, seguimiento y copia del caption) y libera su
@@ -338,9 +348,11 @@ terminar el vídeo la app elige seis fotogramas nítidos repartidos por el
 vídeo (mejor si se te ve la cara entera) de la versión sin subtítulos y
 compone una portada con el título corto.
 
-Con **LinkedIn** pide además al modelo local (Ollama) un post de 1300 a
-2500 caracteres con 3 a 5 hashtags y hasta tres ideas clave del vídeo,
-cada una como un titular corto. Junto al vídeo deja:
+Con **LinkedIn** pide además al modelo local (Ollama) que redacte el post
+con tus palabras, revisado y repetido como el caption (y con frases tuyas si
+aun así suena a IA), en párrafos y de hasta 2500 caracteres (un vídeo corto da un post corto), con el cierre de
+**Marca…** y 3 a 5 hashtags. Aparte escribe hasta tres ideas clave, cada una
+como un titular corto, para las tarjetas. Junto al vídeo deja:
 
 - `nombre_limpio.linkedin.md`: el texto del post de LinkedIn.
 - `nombre_limpio.linkedin/`: la portada 4:5, una tarjeta 4:5 por idea
@@ -381,8 +393,8 @@ nunca hace fallar el vídeo: se guarda igual, con un aviso.
 ## Editar shorts y vídeos verticales con Claude
 
 Claude puede editar cada short, o el propio final de un vídeo cuando es
-vertical 1080×1920: rótulos, contadores, emojis, transiciones, zooms y
-sonidos, en el estilo que elijas. El original queda intacto donde estaba.
+vertical 1080×1920: movimientos de cámara, frases gigantes, comparaciones,
+listas, B-roll, emojis, transiciones y sonidos, en el estilo que elijas. El original queda intacto donde estaba.
 
 - En el panel de Shorts marca **Editar con Claude** y elige el **Estilo**
   (Divertido / Formal / Académico). Es un único ajuste para todo el lote de
@@ -408,16 +420,16 @@ sonidos, en el estilo que elijas. El original queda intacto donde estaba.
 - Se encola un trabajo por short (o vídeo) en `~/TSOTS/edicion/pendientes/`. Cuando
   termina la cola de procesamiento (y al abrir la app) TSOTS lanza
   `lanzador/edicion/procesar_pendientes.sh`. Este ejecuta `claude -p
-  --model claude-haiku-5-5` una vez por trabajo, uno tras otro, con un
-  límite de 1200 s por trabajo (`TSOTS_EDICION_LIMITE`). Haiku solo decide
-  los momentos; rótulos, contadores, emojis, transiciones, zooms y sonidos
-  salen de código, y el código renderiza. El resultado se comprueba y se
+  --model claude-sonnet-5-6` una vez por trabajo, uno tras otro, con un
+  límite de 1200 s por trabajo (`TSOTS_EDICION_LIMITE`). Claude solo decide
+  los momentos, mira hojas de fotogramas del resultado y corrige su plan;
+  todo lo que se ve sale de código, y el código renderiza. El resultado se comprueba y se
   guarda como `NN - título.editado.mp4` junto al original; en un vídeo, es
-  `<final>.editado.mp4` junto al final (el final limpio nunca se toca). Un
-  short de 112 s tardó unos 2-3 minutos.
+  `<final>.editado.mp4` junto al final (el final limpio nunca se toca). Los
+  shorts de 60-75 s tardaron 3-4 minutos cada uno.
 - **Avance en la cola:** debajo de la fila del vídeo (también en la edición del propio vídeo) una barra muestra
   cuántos shorts van, en qué paso está el actual (preparando, Claude decide,
-  validando, montando el vídeo, revisando) y el tiempo que falta, estimado
+  validando, revisando, montando el vídeo) y el tiempo que falta, estimado
   con lo que tardaron los ya hechos. Al terminar la tanda dice cuántos se
   editaron y cuántos fallaron; al pasar el ratón por la fila, cuáles.
 - **Cruz roja y transiciones:** la cruz ❌ con el zumbido de error solo sale
@@ -428,13 +440,18 @@ sonidos, en el estilo que elijas. El original queda intacto donde estaba.
 - **Llamadas a la acción:** cada short editado lleva tres llamadas a la
   acción animadas: me gusta, comentar (con una pregunta sobre el momento más
   polémico) y Sígueme.
-- **Recursos explicativos:** además de rótulos y contadores, Claude puede
-  señalar un texto que ya sale en pantalla (círculo, flecha o subrayado),
-  ampliar un texto pequeño en una tarjeta con lupa, tapar la imagen o ponerse
-  en una ventana con B-roll gratuito de Pixabay (modo «tapa» a pantalla completa
-  si no hay nada escrito en pantalla, modo «ventana» si lo hay), añadir iconos
-  para ideas abstractas y tarjetas de dato para los números que oye. Elige el
-  mejor para cada momento.
+- **Cámara:** cada short se monta otra vez desde el vídeo limpio, sin
+  subtítulos, así que la cámara puede pasar de un plano abierto a un primer
+  plano de quien habla, apartarse para un gráfico y volver, y los subtítulos
+  quedan nítidos encima. Si el vídeo procesado ya no está o se volvió a
+  procesar después de crear el short (o es un vídeo suelto), se edita el short acabado tal cual: sin movimientos de cámara,
+  frases gigantes ni texto ampliado.
+- **Recursos visuales:** Claude elige el mejor para cada momento: frases
+  gigantes que salen palabra a palabra, comparaciones «esto o aquello»,
+  listas que se van llenando, cifras animadas, rótulos, títulos detrás de la
+  cabeza de quien habla, iconos, emojis, textos de la pantalla señalados
+  (círculo, flecha o subrayado) o ampliados, y B-roll gratuito de Pixabay, a
+  pantalla completa o en la mitad de arriba con quien habla debajo.
   - **Clave de Pixabay (gratis):** para el B-roll, pulsa el botón **Pixabay…**
     de los ajustes y pega tu clave (inicia sesión y cópiala en
     https://pixabay.com/api/docs/). El contenido de Pixabay es de uso gratuito,
@@ -444,12 +461,13 @@ sonidos, en el estilo que elijas. El original queda intacto donde estaba.
     `requirements.txt`). Si actualizas desde una versión anterior, vuelve a
     ejecutar `instalar.command` (o `pip install -r requirements.txt` en el
     entorno de la app, `.venv-clearvoice`) para instalarlo. Sin él no se lee la
-    pantalla y Claude no puede señalar textos ni ampliarlos con la lupa. Si
-    Vision no responde en 30 s, ese short se edita sin lectura de pantalla en
-    lugar de parar la cola.
+    pantalla, Claude no puede señalar textos ni ampliarlos con la lupa y la
+    cámara no sabe dónde están las caras. Si Vision no responde en 30 s, ese
+    short se edita sin él en lugar de parar la cola.
   - **Créditos del B-roll:** los clips usados se guardan en el `broll.json`
     del trabajo.
-- **Música de fondo:** mete pistas libres de derechos en
+- **Música de fondo:** está apagada; se activa con la casilla **Música de
+  fondo** de la sección Shorts. Mete pistas libres de derechos en
   `~/TSOTS/musica/divertido/`, `formal/` y `academico/` (mp3, wav, m4a,
   aac, flac u ogg). Cada short coge la siguiente pista de su estilo por
   turno, así que dos shorts seguidos nunca repiten pista, repetida o
@@ -621,8 +639,13 @@ programado. Para cambiar la fecha, cancela y vuelve a programar.
 **Qué declara TSOTS por ti y qué eliges tú.** En tu nombre, TSOTS dice a
 YouTube que el vídeo no es para niños y el idioma con el que se procesó, y
 dice a TikTok, YouTube, Instagram, X y Facebook que no está hecho con IA. En cada publicación
-directa de TikTok eliges quién puede verla, los comentarios, los dúos, el
-stitch y el contenido comercial; nada de eso se recuerda. Si TikTok no
+directa de TikTok salen ya elegidos «Todo el mundo» (si tu cuenta lo
+ofrece) y marcados los comentarios, los dúos y el stitch (salvo los que tu
+cuenta desactive); puedes cambiarlos, igual que el contenido comercial, y
+los cambios no se recuerdan. Las
+[normas de TikTok para apps que publican](https://developers.tiktok.com/doc/content-sharing-guidelines)
+piden que esos valores no vengan preseleccionados: si conectas TSOTS a una
+app tuya de TikTok, tenlo en cuenta. Si TikTok no
 deja publicar a la cuenta en ese momento, el error llega al subir. La
 música que pongas en `~/TSOTS/musica` debe tener licencia para redes (la
 que sintetiza TSOTS no da problema). La etiqueta de colaboración pagada de

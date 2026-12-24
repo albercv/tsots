@@ -52,7 +52,7 @@ def test_tanda_en_marcha(tmp_path):
     _trabajo(tmp_path, "hechos", ep, "02 - B", t0, inicio=t0 + 10, fin=t0 + 110)
     _trabajo(tmp_path, "errores", ep, "01 - A", t0, inicio=t0 + 1, fin=t0 + 9)
     _trabajo(tmp_path, "pendientes", ep, "03 - C", t0, inicio=AHORA - 30,
-             archivos=("contexto.md", "plan.json", "plan.validado.json"))
+             archivos=("contexto.md", "plan.json", "verificacion-1.jpg", "tmp"))
     _trabajo(tmp_path, "pendientes", ep, "04 - D", t0)
     _trabajo(tmp_path, "pendientes", ep, "05 - E", t0)
     _bloqueo(tmp_path, AHORA - 30)
@@ -71,8 +71,9 @@ def test_tanda_en_marcha(tmp_path):
     ((), "preparando"),
     (("contexto.md",), "decide"),
     (("contexto.md", "plan.json"), "validando"),
-    (("contexto.md", "plan.json", "plan.validado.json"), "montando"),
-    (("contexto.md", "plan.json", "plan.validado.json", "salida.mp4"), "revisando"),
+    (("contexto.md", "plan.json", "plan.validado.json", "verificacion-1.jpg"), "revisando"),
+    (("contexto.md", "plan.json", "verificacion-1.jpg", "tmp"), "montando"),
+    (("contexto.md", "plan.json", "verificacion-1.jpg", "tmp", "salida.mp4"), "montando"),
 ])
 def test_fase_del_actual(tmp_path, archivos, fase):
     ep = tmp_path / "Ep"

@@ -1,4 +1,4 @@
-"""Guardián de la entrega: solo el script del agente entrega, nunca Haiku."""
+"""Guardián de la entrega: solo el script del agente entrega, nunca Claude."""
 import json
 import os
 import shutil

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: The Silence of the Shorts\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 09:08+0100\n"
+"POT-Creation-Date: 2026-12-24 09:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -216,6 +216,9 @@ msgid ""
 "(o haz clic para abrir)"
 msgstr ""
 
+msgid "Así se ven tus subtítulos"
+msgstr ""
+
 msgid ""
 "Audio que se conserva antes y después de cada tramo con voz para no cortar palabras. Por defecto 0.2s.\n"
 "Una pausa solo se corta si dura más de 2 × margen + 0,2 s, y de una pausa cortada queda más o menos 2 × margen.\n"
@@ -234,6 +237,9 @@ msgid "Aviso"
 msgstr ""
 
 msgid "Añade la etiqueta de colaboración pagada desde la app de Instagram o Facebook"
+msgstr ""
+
+msgid "Añade música de fondo a los vídeos editados con Claude: tus pistas de ~/TSOTS/musica o, sin ellas, una sintetizada."
 msgstr ""
 
 msgid "Añade otro fotograma del vídeo u otra imagen. También puedes arrastrar imágenes aquí."
@@ -354,6 +360,9 @@ msgstr ""
 msgid "Cierra otras aplicaciones, o divide el vídeo en partes más cortas."
 msgstr ""
 
+msgid "Cierre: se pega tal cual al final del caption y del post de LinkedIn."
+msgstr ""
+
 msgid "Ciudad:"
 msgstr ""
 
@@ -444,7 +453,7 @@ msgstr ""
 msgid "Contexto de marca"
 msgstr ""
 
-msgid "Contexto de marca para el caption (quién eres, tono, CTA)."
+msgid "Contexto de marca para el título (quién eres y a quién hablas)."
 msgstr ""
 
 msgid "Contexto de marca que se añade al prompt."
@@ -550,7 +559,7 @@ msgid ""
 "Divertido: ritmo ágil, zooms y emojis.\n"
 "Formal: sobrio, sin adornos.\n"
 "Académico: claro y didáctico, con rótulos de apoyo.\n"
-"Claude (Haiku) edita cada short en segundo plano al acabar el lote, con la cuenta que tengas iniciada en `claude`."
+"Claude (Sonnet) edita cada short en segundo plano al acabar el lote, con la cuenta que tengas iniciada en `claude`."
 msgstr ""
 
 msgid "Dom"
@@ -600,7 +609,7 @@ msgstr ""
 msgid "Educación"
 msgstr ""
 
-msgid "Ej.: Soy Alberto, consultor de IA para pymes (Evolve2Digital). Tono directo y cercano. CTA: sígueme para más."
+msgid "Ej.: Soy Alberto, consultor de IA para pymes (Evolve2Digital). Tono directo y cercano."
 msgstr ""
 
 msgid "Ejecuta `ollama serve` en una terminal para ver el error, o abre la app de Ollama. Si el puerto 11434 está ocupado, libéralo."
@@ -698,9 +707,6 @@ msgstr ""
 
 #, python-brace-format
 msgid "El texto de LinkedIn falló: {error}. El blog sigue adelante; para publicar en LinkedIn, escribe el post en {ruta}.{sugerencia}"
-msgstr ""
-
-msgid "El texto de LinkedIn generado es demasiado corto"
 msgstr ""
 
 #, python-brace-format
@@ -1273,6 +1279,9 @@ msgstr ""
 msgid "Música"
 msgstr ""
 
+msgid "Música de fondo"
+msgstr ""
+
 msgid "Nada que hacer"
 msgstr ""
 
@@ -1828,7 +1837,7 @@ msgstr ""
 msgid "Quitar perfil"
 msgstr ""
 
-msgid "Quién eres, a quién hablas, tono y llamada a la acción habitual. Se envía al modelo con cada vídeo; los hashtags salen solo de lo que se dice en el vídeo."
+msgid "Quién eres y a quién hablas. Se envía al modelo para el título; los hashtags salen solo de lo que se dice en el vídeo."
 msgstr ""
 
 msgid ""

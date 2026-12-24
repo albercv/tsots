@@ -32,6 +32,7 @@ PLATAFORMAS_POR_DEFECTO = (Plataforma.TIKTOK, Plataforma.YOUTUBE, Plataforma.INS
 # anteriores y la que se usa sin perfil activo.
 _GLOBALES = {
     "contexto_marca": "caption/contexto_marca",
+    "cierre": "caption/cierre",
     "ciudad": "redes/ciudad",
     "facebook_pagina": "redes/facebook_pagina/{proveedor}",
     "facebook_pagina_nombre": "redes/facebook_pagina_nombre/{proveedor}",
@@ -110,6 +111,14 @@ class Ajustes:
     @contexto_marca.setter
     def contexto_marca(self, texto: str) -> None:
         self._q.setValue(self._clave("contexto_marca"), texto)
+
+    @property
+    def cierre(self) -> str:
+        return str(self._q.value(self._clave("cierre"), "") or "")
+
+    @cierre.setter
+    def cierre(self, texto: str) -> None:
+        self._q.setValue(self._clave("cierre"), texto)
 
     @property
     def glosario(self) -> str:

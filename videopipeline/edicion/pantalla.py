@@ -11,7 +11,7 @@ quemados (si no, saldrían como «texto en pantalla») y guarda lo que lee en
                                     "confianza": 0.98,
                                     "inclinacion": 0.06}]}]}  # px que baja la línea base por px
 
-Las consultas (`hay_texto`, `modo_broll`, `buscar`, `coincidencias`) trabajan sobre
+Las consultas (`hay_texto`, `buscar`, `coincidencias`) trabajan sobre
 la lista de `Muestra`. Si el OCR no está disponible, nada de aquí debe romper `preparar`.
 """
 import io
@@ -72,27 +72,31 @@ def ocr_disponible() -> bool:
 ESPERA_VISION = 30  # s por fotograma; Vision tarda ~0,1-0,5 s, pero se ha llegado a colgar para siempre
 
 
-def leer_fotograma(imagen: Image.Image) -> list[Deteccion]:
-    """Una Deteccion por línea reconocida (mejor candidato), cajas en píxeles arriba-izquierda.
-
-    Vision va en un hilo aparte: si no responde en ESPERA_VISION s, RuntimeError
-    (no se puede cancelar; el hilo colgado se abandona) y quien llama sigue sin OCR."""
+def con_limite(funcion, *args):
+    """Llama a `funcion`, que usa Vision, en un hilo aparte: si no responde en ESPERA_VISION s,
+    RuntimeError (no se puede cancelar; el hilo colgado se abandona) y quien llama sigue sin ella."""
     salida: list = []
 
-    def leer() -> None:
+    def llamar() -> None:
         try:
-            salida.append(_leer_vision(imagen))
+            salida.append((funcion(*args), None))
         except Exception as e:  # noqa: BLE001 - se relanza en el hilo de quien llama
-            salida.append(e)
+            salida.append((None, e))
 
-    hilo = threading.Thread(target=leer, name="tsots-vision", daemon=True)
+    hilo = threading.Thread(target=llamar, name="tsots-vision", daemon=True)
     hilo.start()
     hilo.join(ESPERA_VISION)
     if not salida:
         raise RuntimeError(f"Vision no respondió en {ESPERA_VISION} s")
-    if isinstance(salida[0], Exception):
-        raise salida[0]
-    return salida[0]
+    valor, error = salida[0]
+    if error is not None:
+        raise error
+    return valor
+
+
+def leer_fotograma(imagen: Image.Image) -> list[Deteccion]:
+    """Una Deteccion por línea reconocida (mejor candidato), cajas en píxeles arriba-izquierda."""
+    return con_limite(_leer_vision, imagen)
 
 
 def _leer_vision(imagen: Image.Image) -> list[Deteccion]:
@@ -190,16 +194,6 @@ def _area(m: Muestra) -> int:
 
 def hay_texto(muestras: list[Muestra], t0: float, t1: float) -> bool:
     return any(t0 <= m.t <= t1 and _area(m) >= UMBRAL_AREA * ANCHO * ALTO for m in muestras)
-
-
-def modo_broll(muestras: list[Muestra], t: float, dur: float = 2.5) -> str:
-    return "ventana" if hay_texto(muestras, t, t + dur) else "tapa"
-
-
-def franja_texto(muestras: list[Muestra], t: float, dur: float) -> tuple[int, int] | None:
-    """(y0, y1) que ocupa todo el texto detectado entre t y t+dur, o None si no hay."""
-    ys = [(d.caja[1], d.caja[1] + d.caja[3]) for s in muestras if t <= s.t <= t + dur for d in s.detecciones]
-    return (min(a for a, _ in ys), max(b for _, b in ys)) if ys else None
 
 
 def palabras_norm(s: str) -> list[str]:

@@ -119,9 +119,11 @@ def test_tiktok_directo_pide_privacidad(qtbot, video, ajustes):
     assert dialogo.etiqueta_cuenta_tiktok.text() == "Se publicará en: @yo_tiktok"
     combo = dialogo.combo_privacidad_tiktok
     assert _textos(combo) == [ELIGE, "Todo el mundo", "Seguidores", "Amigos", "Solo yo"]
-    assert combo.currentIndex() == 0 and combo.currentData() == ""
-    assert not dialogo.boton_publicar.isEnabled()
-    assert dialogo.estados[T].text() == "Elige quién puede verlo en TikTok"
+    assert combo.currentData() == "PUBLIC_TO_EVERYONE"
+    assert dialogo.boton_publicar.isEnabled()
+    assert all(c.isChecked() for c in (dialogo.casilla_comentarios_tiktok,
+                                       dialogo.casilla_duos_tiktok,
+                                       dialogo.casilla_stitch_tiktok))
     _elegir(combo, "SELF_ONLY")
     assert dialogo.boton_publicar.isEnabled()
     # Volver a borrador y a directo no lo pide otra vez ni olvida la elección.
@@ -141,9 +143,12 @@ def test_tiktok_combo_solo_privacidades_de_la_cuenta(qtbot, video, ajustes):
     assert combo.count() == 3
     assert _textos(combo) == [ELIGE, "Seguidores", "Solo yo"]
     assert [combo.itemData(i) for i in range(3)] == ["", "FOLLOWER_OF_CREATOR", "SELF_ONLY"]
+    # Sin «Todo el mundo» (cuenta privada) no hay valor por defecto.
+    assert combo.currentIndex() == 0 and not dialogo.boton_publicar.isEnabled()
+    assert dialogo.estados[T].text() == "Elige quién puede verlo en TikTok"
 
 
-def test_tiktok_casillas_desmarcadas_y_deshabilitadas_si_la_cuenta_las_apaga(
+def test_tiktok_casillas_marcadas_salvo_las_que_la_cuenta_apaga(
         qtbot, video, ajustes):
     proveedor = ProveedorFalso(ajustes_tiktok=AjustesTikTok(
         privacidades=tuple(PRIVACIDADES_TIKTOK), comentarios_off=True, stitch_off=True))
@@ -153,7 +158,7 @@ def test_tiktok_casillas_desmarcadas_y_deshabilitadas_si_la_cuenta_las_apaga(
     assert [c.text() for c in casillas] == [
         "Permitir comentarios", "Permitir dúos", "Permitir stitch"]
     _directo(qtbot, dialogo)
-    assert not any(c.isChecked() for c in casillas)
+    assert [c.isChecked() for c in casillas] == [False, True, False]
     assert [c.isEnabled() for c in casillas] == [False, True, False]
     assert [c.toolTip() for c in casillas] == [
         "Desactivado en tu cuenta de TikTok", "", "Desactivado en tu cuenta de TikTok"]
@@ -172,7 +177,8 @@ def test_tiktok_permisos_con_error_bloquean_directo_pero_no_borrador(qtbot, vide
     proveedor.ajustes_tiktok_ = AjustesTikTok(privacidades=tuple(PRIVACIDADES_TIKTOK))
     _directo(qtbot, dialogo)
     assert proveedor.consultas.count("ajustes_tiktok") == 2
-    assert dialogo.estados[T].text() == "Elige quién puede verlo en TikTok"
+    assert dialogo.combo_privacidad_tiktok.currentData() == "PUBLIC_TO_EVERYONE"
+    assert dialogo.boton_publicar.isEnabled()
 
 
 def test_tiktok_duracion_mayor_que_la_cuenta_desmarca(qtbot, video, ajustes):
@@ -287,11 +293,10 @@ def test_opciones_lleva_las_elecciones(qtbot, video, ajustes):
     opciones = dialogo.opciones()
     assert (opciones.tiktok_privacidad, opciones.tiktok_comentarios, opciones.tiktok_duos,
             opciones.tiktok_stitch, opciones.tu_marca, opciones.contenido_de_marca,
-            opciones.idioma) == ("", False, False, False, False, False, "")
+            opciones.idioma) == ("", True, True, True, False, False, "")
     _directo(qtbot, dialogo)
     _elegir(dialogo.combo_privacidad_tiktok, "FOLLOWER_OF_CREATOR")
-    dialogo.casilla_comentarios_tiktok.setChecked(True)
-    dialogo.casilla_stitch_tiktok.setChecked(True)
+    dialogo.casilla_duos_tiktok.setChecked(False)
     dialogo.casilla_comercial.setChecked(True)
     dialogo.casilla_de_marca.setChecked(True)
     opciones = dialogo.opciones()
@@ -309,16 +314,16 @@ def test_opciones_lleva_las_elecciones(qtbot, video, ajustes):
 def test_no_se_recuerda_entre_publicaciones(qtbot, video, ajustes, monkeypatch):
     dialogo, proveedor = _dialogo(qtbot, video, ajustes)
     _directo(qtbot, dialogo)
-    _elegir(dialogo.combo_privacidad_tiktok, "PUBLIC_TO_EVERYONE")
-    dialogo.casilla_duos_tiktok.setChecked(True)
+    _elegir(dialogo.combo_privacidad_tiktok, "FOLLOWER_OF_CREATOR")
+    dialogo.casilla_duos_tiktok.setChecked(False)
     dialogo.casilla_comercial.setChecked(True)
     dialogo.casilla_tu_marca.setChecked(True)
     _confirmar(monkeypatch)
     with qtbot.waitSignal(dialogo.publicacion_terminada, timeout=10000):
         dialogo.boton_publicar.click()
     tiktok = [c for c in proveedor.llamadas if c[0] == "publicar" and c[1] == T]
-    assert tiktok[0][3].tiktok_privacidad == "PUBLIC_TO_EVERYONE"
-    assert tiktok[0][3].tiktok_duos and tiktok[0][3].tu_marca
+    assert tiktok[0][3].tiktok_privacidad == "FOLLOWER_OF_CREATOR"
+    assert not tiktok[0][3].tiktok_duos and tiktok[0][3].tu_marca
     assert tiktok[0][2].portada == 1.5
     assert "TikTok puede tardar unos minutos en mostrarlo" in dialogo.resumen.text()
     assert "minutos" not in dialogo.estados[Y].text()
@@ -326,9 +331,8 @@ def test_no_se_recuerda_entre_publicaciones(qtbot, video, ajustes, monkeypatch):
     otro, _p = _dialogo(qtbot, video, ajustes)
     assert otro.combo_tiktok.currentData() == ModoTikTok.PUBLICO.value  # el modo sí
     _esperar(qtbot)
-    assert otro.combo_privacidad_tiktok.currentIndex() == 0
-    assert otro.combo_privacidad_tiktok.currentText() == ELIGE
-    assert not any(c.isChecked() for c in (
+    assert otro.combo_privacidad_tiktok.currentData() == "PUBLIC_TO_EVERYONE"
+    assert all(c.isChecked() for c in (
         otro.casilla_comentarios_tiktok, otro.casilla_duos_tiktok, otro.casilla_stitch_tiktok))
     assert not otro.casilla_comercial.isChecked()
     assert not otro.casilla_tu_marca.isChecked() and not otro.casilla_de_marca.isChecked()
@@ -382,9 +386,10 @@ def test_publicar_shorts_aplica_las_elecciones_a_cada_short(
     _esperar(qtbot)
     assert portadas[-1] == uno.corto.mp4
     _directo(qtbot, dialogo)
-    assert not dialogo.boton_publicar.isEnabled()  # falta la privacidad
+    assert dialogo.boton_publicar.isEnabled()  # salen los valores por defecto
     _elegir(dialogo.combo_privacidad_tiktok, "MUTUAL_FOLLOW_FRIENDS")
-    dialogo.casilla_duos_tiktok.setChecked(True)
+    dialogo.casilla_comentarios_tiktok.setChecked(False)
+    dialogo.casilla_stitch_tiktok.setChecked(False)
     dialogo.casilla_comercial.setChecked(True)
     dialogo.casilla_tu_marca.setChecked(True)
     assert dialogo.boton_publicar.isEnabled()

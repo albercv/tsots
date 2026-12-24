@@ -626,9 +626,11 @@ class VentanaPrincipal(QMainWindow):
 
     def _editar_marca(self) -> None:
         dialogo = DialogoMarca(self.ajustes.contexto_marca, self,
-                              perfil=self.ajustes.perfil_redes)
+                              perfil=self.ajustes.perfil_redes,
+                              cierre=self.ajustes.cierre)
         if dialogo.exec():
             self.ajustes.contexto_marca = dialogo.texto()
+            self.ajustes.cierre = dialogo.texto_cierre()
 
     def _editar_glosario(self) -> None:
         dialogo = DialogoGlosario(self.ajustes.glosario, self)
@@ -760,7 +762,7 @@ class VentanaPrincipal(QMainWindow):
         opciones = shorts.OpcionesShorts(
             elegidos["shorts_subtitulos"], elegidos["shorts_encuadre"],
             editar=True, estilo=elegidos["shorts_estilo"],
-            banner=_banner_elegido(elegidos))
+            banner=_banner_elegido(elegidos), musica=elegidos["shorts_musica"])
         editar = shorts.editar_existentes if que == "shorts" else shorts.editar_video
         try:
             encolados = editar(ficha, self._config_de(trabajo, valores), opciones)
@@ -845,7 +847,7 @@ class VentanaPrincipal(QMainWindow):
         opciones_edicion = shorts.OpcionesShorts(
             elegidos["shorts_subtitulos"], elegidos["shorts_encuadre"],
             editar=True, estilo=elegidos["shorts_estilo"],
-            banner=_banner_elegido(elegidos))
+            banner=_banner_elegido(elegidos), musica=elegidos["shorts_musica"])
         self._editar_al_terminar = {}
         filas: list[tuple[int, PipelineConfig, Ficha | None]] = []
         avisos = []
@@ -931,6 +933,7 @@ class VentanaPrincipal(QMainWindow):
         return PipelineConfig(
             video=trabajo.ruta, salida=self.ajustes.carpeta_salida,
             contexto_marca=self.ajustes.contexto_marca,
+            cierre=self.ajustes.cierre,
             glosario=self.ajustes.glosario,
             modelo_caption=self.ajustes.modelo_caption,
             idioma_ui=i18n.idioma_actual(),
@@ -952,6 +955,7 @@ class VentanaPrincipal(QMainWindow):
             "encuadre": valores["shorts_encuadre"],
             "editar": valores["shorts_editar"],
             "estilo": valores["shorts_estilo"],
+            "musica": valores["shorts_musica"],
             "banner": str(banner) if (banner := _banner_elegido(valores)) else None,
         }
 

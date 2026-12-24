@@ -72,6 +72,8 @@ PRIVACIDADES_TIKTOK = {
     "MUTUAL_FOLLOW_FRIENDS": N_("Amigos"),
     "SELF_ONLY": N_("Solo yo"),
 }
+# La que sale elegida al publicar en directo: la primera, «Todo el mundo».
+PRIVACIDAD_TIKTOK_INICIAL = next(iter(PRIVACIDADES_TIKTOK))
 ETIQUETAS_INSTAGRAM = {
     ModoInstagram.PRUEBA: N_("Reel de prueba (a seguidores si funciona)"),
     ModoInstagram.NORMAL: N_("Reel normal"),

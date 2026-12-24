@@ -51,13 +51,11 @@ def test_cargar_sin_fichero_es_lista_vacia(tmp_path):
     assert pantalla.cargar(tmp_path / "mal.json") == []
 
 
-def test_hay_texto_y_modo_broll():
+def test_hay_texto():
     m = _muestras(0, 30, []) 
     m = [Muestra(x.t, (_det("Revisión"),) if 10 <= x.t <= 12 else ()) for x in m]
     assert pantalla.hay_texto(m, 9.0, 11.0)
     assert not pantalla.hay_texto(m, 20.0, 22.0)
-    assert pantalla.modo_broll(m, 9.0) == "ventana"
-    assert pantalla.modo_broll(m, 20.0) == "tapa"
 
 
 def test_texto_diminuto_no_cuenta():

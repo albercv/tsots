@@ -539,3 +539,13 @@ def test_programadas_de_otro_perfil(qtbot, ajustes, llavero_falso):
     assert pedidos == ["personal", "six"] and ajustes.perfil_redes == "six"
     assert dialogo.selector_perfil.isEnabled()
     assert "No hay nada programado" in dialogo.etiqueta_estado.text()
+
+
+def test_el_cierre_se_guarda_por_perfil(ajustes):
+    assert ajustes.cierre == ""
+    ajustes.perfil_redes = "personal"
+    ajustes.cierre = "Sígueme."
+    ajustes.perfil_redes = "six"
+    assert ajustes.cierre == ""
+    ajustes.perfil_redes = "personal"
+    assert ajustes.cierre == "Sígueme."

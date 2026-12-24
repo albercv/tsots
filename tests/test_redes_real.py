@@ -1,11 +1,12 @@
 """Prueba real contra el proveedor configurado. Nunca corre por defecto.
 
-    QT_QPA_PLATFORM=offscreen .venv-clearvoice/bin/python -m pytest -m lenta tests/test_redes_real.py -s
+    TSOTS_REAL_NETWORK_TESTS=1 QT_QPA_PLATFORM=offscreen .venv-clearvoice/bin/python -m pytest -m lenta tests/test_redes_real.py -s
 
 Usa la API key del Llavero y el perfil guardado en Redes… (o la variable
 TSOTS_PERFIL_REDES). Sube un vídeo de prueba de 5 s SOLO a TikTok y SOLO como
 borrador: no se publica nada. Bórralo luego de los borradores de TikTok.
-Sin clave en el Llavero, se salta.
+Sin TSOTS_REAL_NETWORK_TESTS=1 o sin clave
+en el Llavero, se salta.
 """
 from __future__ import annotations
 

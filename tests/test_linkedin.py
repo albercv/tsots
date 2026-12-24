@@ -1,49 +1,66 @@
 import pytest
 
 from videopipeline.linkedin import (
-    EJEMPLO_ES, ESQUEMA, MAX_CARACTERES, construir_mensajes, escribir, generar, leer, rutas,
+    ESQUEMA, ESQUEMA_REDACTADO, MAX_CARACTERES, construir_mensajes, escribir, generar,
+    leer, rutas,
 )
 from videopipeline.steps import PasoFallido
 
 
-def test_generar_une_texto_y_hashtags():
-    cliente = lambda m, msgs, esq: {"texto": "Gancho.\n\n" + "x" * 1400, "hashtags": ["#IA", "#viral", "pymes"]}
-    texto, _ideas = generar("transcripción", "", "m", cliente=cliente)
-    assert texto.endswith("\n\n#ia #pymes")
+T = "Gancho claro. Idea principal. ¿Qué opinas?"
 
 
-def test_hashtags_como_mucho_cinco():
-    hs = [f"#t{i}" for i in range(8)]
-    texto, _ideas = generar("t", "", "m", cliente=lambda *a: {"texto": "x" * 1400, "hashtags": hs})
-    assert texto.rsplit("\n\n", 1)[1].split() == hs[:5]
+def _post(datos, t=T, **kw):
+    return generar(t, "", "m", cliente=lambda *a: {"hashtags": ["#ia"]} | datos, **kw)[0]
 
 
-def test_texto_corto_falla():
+def test_post_literal_con_hashtags():
+    bloques = [{"desde": 0, "hasta": 0}, {"desde": 2, "hasta": 2}]
+    assert _post({"bloques": bloques}) == "Gancho claro.\n\n¿Qué opinas?\n\n#ia"
+
+
+def test_hashtags_como_mucho_cinco_y_sin_genericos():
+    hs = ["#viral", "IA"] + [f"#t{i}" for i in range(8)]
+    assert _post({"hashtags": hs}).rsplit("\n\n", 1)[1].split() == ["#ia", "#t0", "#t1", "#t2", "#t3"]
+
+
+def test_cierre_tal_cual_antes_de_los_hashtags():
+    assert _post({}, cierre="Escríbeme (enlace en bio).") == f"{T}\n\nEscríbeme (enlace en bio).\n\n#ia"
+
+
+def test_video_de_una_frase_no_falla():
+    assert _post({}, t="Hola.") == "Hola.\n\n#ia"
+
+
+def test_el_texto_con_cierre_no_pasa_del_maximo():
+    t = " ".join("Una frase de relleno." for _ in range(300))
+    texto = _post({"bloques": [{"desde": 0, "hasta": 299}]}, t=t, cierre="Fin.")
+    assert len(texto.rsplit("\n\n", 1)[0]) <= MAX_CARACTERES and texto.endswith("Fin.\n\n#ia")
+
+
+def test_transcripcion_vacia_falla():
     with pytest.raises(PasoFallido):
-        generar("t", "", "m", cliente=lambda *a: {"texto": "corto", "hashtags": []})
-
-
-def test_texto_largo_se_corta_por_parrafo():
-    largo = ("p" * 1200 + "\n\n") * 3
-    texto, _ideas = generar("t", "", "m", cliente=lambda *a: {"texto": largo, "hashtags": []})
-    assert len(texto) <= MAX_CARACTERES and texto.endswith("p")
+        _post({}, t="  ")
 
 
 def test_respuesta_invalida_falla():
     with pytest.raises(PasoFallido):
-        generar("t", "", "m", cliente=lambda *a: {"texto": 3, "hashtags": []})
+        _post({"hashtags": "ia"})
 
 
-def test_prompt_es_incluye_ejemplo_y_no_copiar():
-    system = construir_mensajes("hola", "", "es")[0]["content"]
-    assert EJEMPLO_ES in system
-    assert "no copies su contenido" in system
-    assert "Qué significa en la práctica" in system
+@pytest.mark.parametrize("idioma", ["es", "en"])
+def test_prompt_literal_pide_bloques_sobre_frases_numeradas(idioma):
+    system, usuario = (m["content"] for m in
+                       construir_mensajes(T, "marca X", idioma, literal=True))
+    assert "bloques" in system and "marca X" in system
+    assert "0. Gancho claro." in usuario
 
 
-def test_prompt_en_aclara_ejemplo_en_espanol():
-    system = construir_mensajes("hola", "marca X", "en")[0]["content"]
-    assert "Spanish" in system and "marca X" in system
+@pytest.mark.parametrize("idioma", ["es", "en"])
+def test_prompt_redactado_pide_post_con_las_palabras_del_video(idioma):
+    system, usuario = (m["content"] for m in construir_mensajes(T, "marca X", idioma))
+    assert '"post"' in system and "bloques" not in system and "marca X" in system
+    assert usuario.endswith(T)
 
 
 def test_rutas_junto_al_final(tmp_path):
@@ -74,35 +91,15 @@ def test_leer_md_que_no_es_utf8_es_none(tmp_path):
     assert leer(final) is None
 
 
-def test_hashtags_del_modelo_no_se_duplican():
-    cuerpo = "Gancho.\n\n" + "x" * 1400
-    for final in ("\n\n#IA #Pymes", " #IA #Pymes", "\n#IA"):
-        texto, _ideas = generar("t", "", "m", cliente=lambda *a: {"texto": cuerpo + final, "hashtags": ["#ia", "#pymes"]})
-        assert texto.endswith("x\n\n#ia #pymes") and texto.count("#") == 2
-
-
-def test_hashtag_en_mitad_de_frase_se_conserva():
-    cuerpo = "Usa #Claude a diario.\n\n" + "x" * 1400
-    texto, _ideas = generar("t", "", "m", cliente=lambda *a: {"texto": cuerpo, "hashtags": ["#ia"]})
-    assert "Usa #Claude a diario." in texto
-
-
-def test_prompt_prohibe_cta_de_red_social_e_inventos():
+def test_prompt_prohibe_inventos_en_las_ideas():
     es = construir_mensajes("hola", "", "es")[0]["content"]
     en = construir_mensajes("hola", "", "en")[0]["content"]
-    assert "enlace en bio" in es and "si la transcripción no lo nombra, no lo nombres" in es
-    assert "link in bio" in en and "if the transcript doesn't name it, don't name it" in en
-
-
-def test_frase_con_enlace_en_bio_se_elimina():
-    cuerpo = "Gancho.\n\n" + "x" * 1400
-    for frase in ("Escríbeme (enlace en bio).", "Reach out, link in BIO!"):
-        texto, _ideas = generar("t", "", "m", cliente=lambda *a: {"texto": f"{cuerpo}\n\nSígueme para más. {frase}\n\n¿Y tú?", "hashtags": []})
-        assert "bio" not in texto.lower() and "¿Y tú?" in texto
+    assert "si la transcripción no lo nombra, no lo nombres" in es
+    assert "if the transcript doesn't name it, don't name it" in en
 
 
 def _ideas(ideas):
-    return generar("t", "", "m", cliente=lambda *a: {"texto": "x" * 1400, "hashtags": [], "ideas": ideas})[1]
+    return generar("t", "", "m", cliente=lambda *a: {"hashtags": [], "ideas": ideas})[1]
 
 
 def test_ideas_se_limpian_y_descartan_las_que_no_caben_en_una_tarjeta():
@@ -117,7 +114,7 @@ def test_ideas_como_mucho_tres():
 
 
 def test_sin_ideas_el_post_sale_igual():
-    texto, ideas = generar("t", "", "m", cliente=lambda *a: {"texto": "x" * 1400, "hashtags": []})
+    texto, ideas = generar("t", "", "m", cliente=lambda *a: {"hashtags": []})
     assert ideas == [] and texto
     assert _ideas("no es una lista") == []
 
@@ -145,13 +142,63 @@ MARCA_CON_FIJOS = "Evolve2Digital. Hashtags fijos: #evolve2digital #iaparapymes"
 def test_quita_hashtags_de_la_marca_que_el_video_no_menciona():
     hs = ["#evolve2digital", "#podcast", "#iaparapymes", "#inversion"]
     texto, _ideas = generar("Podcast sobre inversión", MARCA_CON_FIJOS, "m",
-                            cliente=lambda *a: {"texto": "x" * 1400, "hashtags": hs})
+                            cliente=lambda *a: {"hashtags": hs})
     assert texto.rsplit("\n\n", 1)[1] == "#podcast #inversion"
 
 
-def test_ejemplo_sin_hashtags_y_prompt_pide_solo_los_del_video():
-    assert "#" not in EJEMPLO_ES
+def test_prompt_pide_solo_los_hashtags_del_video():
     for idioma, instruccion in (("es", "aunque el contexto de marca los pida"),
                                 ("en", "even if the brand context asks for them")):
         system = construir_mensajes("t", MARCA_CON_FIJOS, idioma)[0]["content"]
         assert instruccion in system and MARCA_CON_FIJOS in system
+
+
+# --- redactado con revisión, y frases del vídeo si sigue sonando a IA ----------
+
+VIDEO = (
+    "Anthropic ha limitado Opus. Lo noté el martes, cuando una tarea que antes "
+    "tardaba diez minutos se fue a la hora y media. Nada. Así que probé con "
+    "otro modelo y fue como cambiar de coche."
+)
+BIEN = {"post": "Anthropic ha limitado Opus.\n\nLo noté el martes, cuando una "
+                "tarea que antes tardaba diez minutos se fue a la hora y media.",
+        "hashtags": ["#opus"], "ideas": []}
+CON_TIC = BIEN | {"post": "Es importante destacar que Anthropic ha limitado Opus."}
+LITERAL = {"bloques": [{"desde": 2, "hasta": 3}], "hashtags": ["#opus"], "ideas": []}
+
+
+class Cliente:
+    def __init__(self, *respuestas):
+        self.respuestas = list(respuestas)
+        self.esquemas = []
+
+    def __call__(self, modelo, mensajes, esquema):
+        self.esquemas.append(esquema)
+        return self.respuestas.pop(0)
+
+
+def test_el_post_redactado_que_no_suena_a_ia_se_usa_con_cierre_y_hashtags():
+    cliente = Cliente(BIEN)
+    texto, _ideas = generar(VIDEO, "", "m", cliente=cliente, cierre="Sígueme.")
+    assert texto == f"{BIEN['post']}\n\nSígueme.\n\n#opus"
+    assert cliente.esquemas == [ESQUEMA_REDACTADO]
+
+
+def test_si_suena_a_ia_reintenta_antes_de_rendirse():
+    cliente = Cliente(CON_TIC, BIEN)
+    assert generar(VIDEO, "", "m", cliente=cliente)[0].startswith("Anthropic ha")
+    assert len(cliente.esquemas) == 2
+
+
+def test_si_sigue_sonando_a_ia_el_post_son_frases_literales_del_video():
+    cliente = Cliente(CON_TIC, CON_TIC, CON_TIC, LITERAL)
+    texto, _ = generar(VIDEO, "", "m", cliente=cliente)
+    assert texto == "Nada. Así que probé con otro modelo y fue como cambiar de coche.\n\n#opus"
+    assert cliente.esquemas[-1] is ESQUEMA
+
+
+def test_post_redactado_que_no_cabe_con_el_cierre_cuenta_como_fallo():
+    largo = BIEN | {"post": "Anthropic ha limitado Opus. " * 90}
+    cliente = Cliente(largo, largo, largo, LITERAL)
+    texto, _ = generar(VIDEO, "", "m", cliente=cliente, cierre="x" * 200)
+    assert cliente.esquemas[-1] is ESQUEMA and len(texto) <= MAX_CARACTERES

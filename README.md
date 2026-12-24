@@ -122,7 +122,7 @@ SIN_DOCK=1 ./instalar.command     # without the Dock icon
    - **Subtitles**: style (8 to choose from: Reels bold, karaoke, green
      karaoke, Impact, yellow, minimal, black box and white box), position,
      size, language and Whisper model size. The **Preview** tab shows how they
-     look on a real frame of the selected video.
+     look on a real frame of the selected video, with sample text in the app's language.
    - **Opening title** (checkbox in the Subtitles section, on by default):
      3 to 5 keywords from the video, large at the top during its first 5
      seconds. Ollama writes them from the transcript, with the caption's
@@ -132,13 +132,22 @@ SIN_DOCK=1 ./instalar.command     # without the Dock icon
      subtitles off the box still transcribes the video (the first time it may
      download the Whisper model) and re-encodes it; untick it to avoid that.
    - **SEO caption**: writes `name_limpio.md` with a title, caption and
-     the 5 hashtags that best describe what is said in the video. **Brand…** stores a text
-     about who you are, your tone and your call to action so the copy
-     sounds like you. Hashtags never come from it, only from what is said in
-     the video: fixed hashtags in the brand text are left out unless the
-     video mentions them. **Model** lists the Ollama models installed on your
-     Mac; the ones that do not fit in memory appear disabled and the
-     tooltip says why. The caption is written in the subtitle language.
+     the 5 hashtags that best describe what is said in the video. The caption
+     and the X post are written by the model with your own words: it reuses what
+     you say in the video, and the app checks the text for the tells of AI
+     writing (stock phrases, “not only… but”, filler, a uniform rhythm, little
+     taken from the video) and asks for it again up to twice. A part that
+     still sounds like AI is replaced by your own sentences, word for word.
+     So the text keeps the way you talk and any transcription mistakes (fix
+     those with **Terms…**). The title and the hashtags are always the
+     model's. No detector can promise a text passes as human: check yours. **Brand…** stores two
+     texts: who you are and who you talk to (guides the title) and the
+     **closing**, pasted as written at the end of the caption and the
+     LinkedIn post (put your call to action there). Hashtags come only from
+     what is said in the video: fixed hashtags in the brand text are left out
+     unless the video mentions them. **Model** lists the Ollama models
+     installed on your Mac; the ones that do not fit in memory appear disabled
+     and the tooltip says why. The title is written in the subtitle language.
    - **Blog** and **LinkedIn** (two independent checkboxes in the SEO
      caption section): at the end, **Blog** prepares a folder for a blog
      article draft and **LinkedIn** a post with photos (see
@@ -273,8 +282,8 @@ before starting:
 
 What gets redone without you asking (the subtitles after cutting, an
 outdated vertical) uses the settings saved for that video: style,
-language, Whisper model and framing. The terms list and the brand context
-are always the current ones.
+language, Whisper model and framing. The terms list, the brand context and
+the closing are always the current ones.
 
 **Forget this video** deletes the record of the selected row (base, cleaned
 audio, transcript, tracking and the caption copy) and frees its space. It
@@ -340,9 +349,13 @@ video the app picks six sharp frames spread over the video (preferring ones
 with your whole face) from the version without subtitles and composes a
 cover with the short title.
 
-With **LinkedIn** it also asks the local model (Ollama) for a post of
-1,300 to 2,500 characters with 3 to 5 hashtags and up to three key ideas
-from the video, each as a short headline. Next to the video it leaves:
+With **LinkedIn** it also asks the local model (Ollama) to write the post
+with your own words, checked and repeated like the caption (and with your
+own sentences if it still sounds like AI), in paragraphs and up to 2,500
+characters (a short video gives a short post),
+followed by the closing from **Brand…** and 3 to 5 hashtags. Separately it
+writes up to three key ideas, each as a short headline, for the cards. Next
+to the video it leaves:
 
 - `name_limpio.linkedin.md`: the text of the LinkedIn post.
 - `name_limpio.linkedin/`: the 4:5 cover, one 4:5 card per key idea, up
@@ -383,8 +396,8 @@ never stops the video: it is saved anyway, with a warning.
 ## Edit shorts and vertical videos with Claude
 
 Claude can edit each short, or a video's own final when it is vertical
-1080×1920: on-screen labels, counters, emojis, transitions, zooms and
-sounds, in the style you choose. The untouched original stays where it is.
+1080×1920: camera moves, giant phrases, comparisons, lists, B-roll, emojis,
+transitions and sounds, in the style you choose. The untouched original stays where it is.
 
 - In the Shorts panel tick **Edit with Claude** and pick a **Style**
   (Fun / Formal / Academic). It is one setting for the whole batch of
@@ -411,16 +424,16 @@ sounds, in the style you choose. The untouched original stays where it is.
 - One job per short (or video) is queued in `~/TSOTS/edicion/pendientes/`. When the
   processing queue ends (and when the app opens) TSOTS launches
   `lanzador/edicion/procesar_pendientes.sh`. It runs `claude -p --model
-  claude-haiku-5-5` once per job, one after another, with a 1200 s limit
-  per job (`TSOTS_EDICION_LIMITE`). Haiku only decides the moments; labels,
-  counters, emojis, transitions, zooms and sounds come from code, and the
-  code renders. The result is checked and saved as
+  claude-sonnet-5-6` once per job, one after another, with a 1200 s limit
+  per job (`TSOTS_EDICION_LIMITE`). Claude only decides the moments, looks at
+  contact sheets of the result and corrects its plan; everything on screen
+  comes from code, and the code renders. The result is checked and saved as
   `NN - title.editado.mp4` next to the original; for a video, it is
   `<final>.editado.mp4` next to the final (the clean final is never
-  touched). A 112 s short took about 2-3 minutes.
+  touched). Shorts of 60-75 s took 3-4 minutes each.
 - **Progress in the queue:** under the video's row (also for a video's own edit) a bar shows how many
   shorts are done, which step the current one is in (preparing, Claude
-  decides, validating, rendering, checking) and the estimated time left,
+  decides, validating, checking, rendering) and the estimated time left,
   based on how long the finished ones took. When the batch ends it shows how
   many were edited and how many failed; hover the row to see which.
 - **Red cross and transitions:** the ❌ with the error buzzer only shows when
@@ -431,12 +444,17 @@ sounds, in the style you choose. The untouched original stays where it is.
 - **Calls to action:** every edited short carries three animated calls to
   action: like, comment (with a question about the most controversial
   moment) and Follow.
-- **Explanatory visuals:** besides labels and counters, Claude can point at
-  text that already shows on screen (a circle, arrow or underline), blow up a
-  small piece of text in a magnifier card, cover or sit beside the footage
-  with free Pixabay B-roll (full-screen "cover" mode when nothing is written
-  on screen, "window" mode otherwise), add icons for abstract ideas and show
-  data cards for numbers it hears. It picks the best one for each moment.
+- **Camera:** each short is rebuilt from the clean video, without subtitles,
+  so the camera can go from a wide shot to a close-up of whoever is speaking,
+  move aside for a graphic and go back, and the subtitles stay sharp on top.
+  If the processed video is no longer there or was processed again after the
+  short was made (or the video is loose), the finished short is edited as it is: no camera moves, giant phrases or
+  magnified text.
+- **Visuals:** Claude picks the best one for each moment: giant phrases that
+  appear word by word, "this vs that" comparisons, lists that fill up,
+  animated figures, labels, titles behind the speaker's head, icons, emojis,
+  text on screen pointed at (circle, arrow or underline) or magnified, and free
+  Pixabay B-roll, full screen or on the top half with the speaker below.
   - **Pixabay key (free):** for B-roll, click the **Pixabay…** button in the
     settings and paste your key (sign in and copy it at
     https://pixabay.com/api/docs/). Pixabay content is free to use, commercial
@@ -446,11 +464,12 @@ sounds, in the style you choose. The untouched original stays where it is.
     `requirements.txt`). If you are updating from an earlier version, run
     `instalar.command` again (or `pip install -r requirements.txt` in the
     app's environment, `.venv-clearvoice`) to install it. Without it the
-    screen is not read and Claude cannot point at text or magnify it. If
-    Vision does not answer within 30 s, that short is edited without screen
-    reading instead of stalling the queue.
+    screen is not read, Claude cannot point at text or magnify it, and the
+    camera does not know where the faces are. If Vision does not answer within
+    30 s, that short is edited without it instead of stalling the queue.
   - **B-roll credits:** the clips used are saved in the job's `broll.json`.
-- **Background music:** put royalty-free tracks in
+- **Background music:** off by default; turn it on with the **Background
+  music** box in the Shorts section. Put royalty-free tracks in
   `~/TSOTS/musica/divertido/`, `formal/` and `academico/` (mp3, wav, m4a,
   aac, flac or ogg). Each short takes the next track of its style in turn, so
   two shorts in a row never share a track, looped or trimmed to the short's
@@ -621,8 +640,13 @@ scheduled. To change the time, cancel and schedule again.
 **What TSOTS declares for you, and what you choose.** On your behalf,
 TSOTS tells YouTube that the video is not made for kids and the language
 it was processed in, and tells TikTok, YouTube, Instagram, X and Facebook that it is not AI-generated.
-On each direct TikTok post you choose who can see it, comments, duets,
-stitch and commercial content; none of that is remembered. If TikTok does
+A direct TikTok post starts with "Everyone" selected (if your account
+offers it) and comments, duets and stitch ticked (except the ones your
+account turns off); you can change them, as well as commercial content, and
+changes are not remembered. TikTok's
+[guidelines for posting apps](https://developers.tiktok.com/doc/content-sharing-guidelines)
+ask for those values not to be preselected: bear that in mind if you connect
+TSOTS to a TikTok app of your own. If TikTok does
 not let the account post at that moment, the error arrives on upload. Music
 you put in `~/TSOTS/musica` must be licensed for social networks (the music
 TSOTS synthesizes is fine). The paid-partnership label on Instagram and

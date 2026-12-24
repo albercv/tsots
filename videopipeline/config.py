@@ -73,6 +73,7 @@ class PipelineConfig:
     linkedin: bool = False  # post de LinkedIn con fotos: una vez por vídeo
     titulo: bool = False  # título de inicio quemado; la CLI lo deja apagado
     contexto_marca: str = ""
+    cierre: str = ""  # se pega tal cual al final del caption y de LinkedIn
     glosario: str = ""  # texto crudo; ver videopipeline/glosario.py
     modelo_caption: str = "qwen3.5:9b"
     idioma_ui: str = "es"  # idioma de etiquetas, avisos y diagnósticos del runner

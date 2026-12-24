@@ -222,6 +222,14 @@ def test_dialogo_marca_devuelve_texto(qtbot):
     assert d.texto() == "Soy Alberto"
 
 
+def test_dialogo_marca_devuelve_el_cierre(qtbot):
+    from app.widgets.dialogo_marca import DialogoMarca
+
+    d = DialogoMarca("m", cierre="  Sígueme.  ")
+    qtbot.addWidget(d)
+    assert (d.texto(), d.texto_cierre()) == ("m", "Sígueme.")
+
+
 def test_dialogo_marca_nombra_el_perfil(qtbot):
     from app.widgets.dialogo_marca import DialogoMarca
 
@@ -940,7 +948,7 @@ def test_seccion_shorts_valores_por_defecto(qtbot):
     assert panel.valores_shorts() == {
         "shorts_subtitulos": True, "shorts_banner": False, "shorts_banner_ruta": "",
         "shorts_encuadre": "cara", "shorts_al_procesar": False,
-        "shorts_editar": False, "shorts_estilo": "divertido",
+        "shorts_editar": False, "shorts_estilo": "divertido", "shorts_musica": False,
     }
     assert panel.check_shorts_subtitulos.text() == "Subtítulos"
     assert panel.check_shorts_al_procesar.text() == "Crear shorts al procesar"
@@ -968,14 +976,14 @@ def test_cargar_restaura_shorts_menos_al_procesar(qtbot, tmp_path):
     assert panel.valores_shorts() == {
         "shorts_subtitulos": False, "shorts_banner": True, "shorts_banner_ruta": str(banner),
         "shorts_encuadre": "barras", "shorts_al_procesar": False,
-        "shorts_editar": False, "shorts_estilo": "divertido",
+        "shorts_editar": False, "shorts_estilo": "divertido", "shorts_musica": False,
     }
     assert panel.boton_banner.text() == "banner.png"
     panel.cargar({})  # ajustes de antes de los shorts: valores por defecto
     assert panel.valores_shorts() == {
         "shorts_subtitulos": True, "shorts_banner": False, "shorts_banner_ruta": "",
         "shorts_encuadre": "cara", "shorts_al_procesar": False,
-        "shorts_editar": False, "shorts_estilo": "divertido",
+        "shorts_editar": False, "shorts_estilo": "divertido", "shorts_musica": False,
     }
 
 
@@ -1014,6 +1022,18 @@ def test_editar_y_estilo_se_guardan_y_restauran(qtbot, monkeypatch):
     panel.cargar({"shorts_editar": "true", "shorts_estilo": "academico"})
     valores = panel.valores_shorts()
     assert (valores["shorts_editar"], valores["shorts_estilo"]) == (True, "academico")
+
+
+def test_musica_apagada_por_defecto_y_se_restaura(qtbot, monkeypatch):
+    monkeypatch.setattr("app.widgets.panel_opciones.claude_disponible", lambda: True)
+    panel = PanelOpciones()
+    qtbot.addWidget(panel)
+    assert panel.check_musica_shorts.isEnabled() and panel.check_musica_shorts.toolTip()
+    assert panel.valores_shorts()["shorts_musica"] is False
+    panel.cargar({"shorts_musica": "true"})
+    assert panel.valores_shorts()["shorts_musica"] is True
+    panel.cargar({})  # ajustes de antes de la casilla: apagada
+    assert panel.valores_shorts()["shorts_musica"] is False
 
 
 def test_combo_estilo_activo_con_claude_aunque_no_se_marque_la_casilla(qtbot, monkeypatch):

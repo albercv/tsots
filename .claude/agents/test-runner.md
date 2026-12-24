@@ -16,8 +16,8 @@ From the repository root:
 - `<python>`: `.venv-clearvoice/bin/python` if it exists; in a git worktree it
   lives in the main checkout: `$(git rev-parse --git-common-dir)/../.venv-clearvoice/bin/python`.
 - `<args>`: what you were asked for (a file, `-k`, `-m slow`). Nothing → the whole suite.
-- Never add `-m lenta`: those tests publish to the user's real accounts.
-  Run them only if the request names `lenta` explicitly.
+- Never add `-m lenta` or set `TSOTS_REAL_NETWORK_TESTS`: those tests publish to
+  the user's real accounts. Run them only if the request names `lenta` explicitly.
 
 ## When something fails
 

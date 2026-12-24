@@ -631,7 +631,7 @@ def ficha_con_base(tmp_path, monkeypatch):
         return 0
 
     def falso_caption(transcripcion, contexto_marca, modelo, cliente=None,
-                      idioma="es", terminos=()):
+                      idioma="es", terminos=(), cierre=""):
         e.captions.append(transcripcion)
         return Caption(titulo="T", caption="C", hashtags=["#a"],
                        palabras_clave=["k"])
@@ -694,6 +694,8 @@ def test_opciones_shorts_de_datos():
     assert shorts.OpcionesShorts.de_datos({"banner": "/b/banner.png"}).banner == Path(
         "/b/banner.png")
     assert shorts.OpcionesShorts.de_datos({"banner": None}).banner is None
+    assert not shorts.OpcionesShorts.de_datos({}).musica
+    assert shorts.OpcionesShorts.de_datos({"musica": True}).musica
     with pytest.raises(ValueError, match="encuadre"):
         shorts.OpcionesShorts.de_datos({"encuadre": "zoom"})
 
@@ -1139,10 +1141,10 @@ def test_crear_con_banner_lo_quema_bajo_los_subtitulos(ficha_con_base, dir_edici
     imagen, y = banner_vertical(banner, e.config.posicion_subs)
     assert e.cortes and all(c["banner"] == (1080, imagen.height) for c in e.cortes)
     assert all(f"[1:v]overlay=0:{y}," in c["filtro"] for c in e.cortes)
-    # La edición con Claude sabe que está ahí: ni zoom ni gráficos lo pisan.
+    # La edición con Claude sabe que está ahí: los gráficos no lo pisan.
     for t in (dir_edicion / "pendientes").iterdir():
         zonas = _leer_json(t / "trabajo.json")["zonas"]
-        assert zonas["graficos_hasta"] <= y and zonas["franja_zoom"][1] <= y
+        assert zonas["graficos_hasta"] <= y
 
 
 def test_crear_con_un_banner_que_no_esta_falla_antes_de_empezar(ficha_con_base, tmp_path):
@@ -1171,10 +1173,9 @@ def test_crear_con_editar_encola_un_trabajo_por_short(ficha_con_base, dir_edicio
         assert datos["origen_mtime"] == origen.stat().st_mtime
         assert datos["estilo"] == "formal" and datos["encuadre"] == "cara"
         assert isinstance(datos["zonas"], dict) and datos["zonas"]
-        # con encuadre cara y subtítulos quemados, el zoom no pisa los subtítulos
-        zonas = datos["zonas"]
-        assert zonas["subtitulos"] is not None
-        assert zonas["franja_zoom"][1] <= zonas["subtitulos"][0]
+        assert datos["zonas"]["graficos_hasta"] <= datos["zonas"]["subtitulos"][0]
+        assert datos["montaje"]["base"] and datos["montaje"]["encuadre"] == "cara"
+        assert (t / "subs.ass").is_file()  # se quemarán al montar, sobre la base limpia
         assert (t / "video.mp4").is_file()
         palabras = _leer_json(t / "palabras.json")
         assert palabras and palabras[0]["inicio"] < 5  # tiempos relativos al short
@@ -1196,7 +1197,6 @@ def test_editar_existentes_encola_los_shorts_ya_creados(ficha_con_base, dir_edic
         origen = Path(datos["origen"])
         assert origen.parent == e.carpeta and origen.is_file()
         assert datos["estilo"] == "academico" and datos["encuadre"] == "cara"
-        assert datos["zonas"]["franja_zoom"][1] <= datos["zonas"]["subtitulos"][0]
         c = creados[origen.name]
         # las mismas palabras que se quemaron como subtítulos de ese short
         esperadas = [asdict(p) for p in shorts.tramo_palabras(palabras, c["inicio"], c["fin"])]
@@ -1253,6 +1253,42 @@ def test_editar_video_pasa_la_marca(ficha_con_base, dir_edicion, monkeypatch):
     shorts.editar_video(e.ficha, replace(e.config, contexto_marca="X"),
                         shorts.OpcionesShorts(editar=True))
     assert [kw["marca"] for kw in llamadas] == ["X"]
+
+
+def test_cada_short_se_monta_desde_su_tramo_de_la_base(ficha_con_base, dir_edicion, monkeypatch, tmp_path):
+    e = ficha_con_base
+    banner = banner_sintetico(tmp_path)
+    llamadas = _espiar_encolar(monkeypatch)
+    _crear(e, shorts.OpcionesShorts(editar=True, banner=banner))
+    (montajes,) = (kw["montajes"] for kw in llamadas)
+    creados = {Path(c["archivo"]).stem: c for c in _leer_json(e.carpeta / "shorts.json")["candidatos"] if c["archivo"]}
+    assert set(montajes) == set(creados) and len(montajes) == 2
+    for stem, m in montajes.items():
+        assert m.base.is_file() and m.inicio == creados[stem]["inicio"] and m.banner == banner
+        assert m.palabras and m.palabras[0].inicio < 5
+
+
+def test_sin_seguimiento_al_dia_no_se_adivina_donde_esta_la_cara(ficha_con_base, dir_edicion, monkeypatch):
+    e = ficha_con_base
+    _crear(e)
+    llamadas = _espiar_encolar(monkeypatch)
+    opciones = shorts.OpcionesShorts(editar=True)
+    for vale in (True, False):
+        monkeypatch.setattr(shorts, "seguimiento_vale", lambda *a, v=vale: v)
+        shorts.editar_existentes(e.ficha, e.config, opciones)
+    assert [{m.encuadre for m in kw["montajes"].values()} for kw in llamadas] == [{"cara"}, {"difuminado"}]
+
+
+def test_editar_video_con_otra_linea_de_tiempo_no_usa_la_base(ficha_con_base, dir_edicion, monkeypatch):
+    """Si la base no dura lo mismo que el final, los tiempos no cuadran: se edita el final tal cual."""
+    e = ficha_con_base
+    _vertical(monkeypatch)
+    llamadas = _espiar_encolar(monkeypatch)
+    final = e.ficha.final.ruta
+    for desvio in (0.0, 3.0):
+        monkeypatch.setattr(shorts, "duracion_video", lambda r, d=desvio: 600.0 + (d if Path(r) == final else 0.0))
+        shorts.editar_video(e.ficha, e.config, shorts.OpcionesShorts(editar=True))
+    assert [list(kw["montajes"]) for kw in llamadas] == [[final.stem], []]
 
 
 def test_encolar_que_falla_no_rompe_crear(ficha_con_base, dir_edicion, monkeypatch):
@@ -1351,7 +1387,7 @@ def test_zonas_con_los_ajustes_guardados_del_final_horizontal(
         replace(e.config, subtitulos=True, diseno="reels_karaoke", posicion_subs=75,
                 tamano_subs=150), "central", (1080, 1920), con_titulo=True)
     _, datos = _trabajo_unico(dir_edicion)
-    assert datos["zonas"] == esperadas and datos["zonas"]["franja_zoom"] is None
+    assert datos["zonas"] == esperadas
 
 
 def test_sin_subtitulos_ni_titulo_guardados(ficha_con_base, dir_edicion, monkeypatch):
@@ -1381,7 +1417,6 @@ def test_vertical_unico_usa_los_ajustes_del_vertical(ficha_con_base, dir_edicion
                 tamano_subs=120), "difuminado", (1920, 1080), con_titulo=False)
     _, datos = _trabajo_unico(dir_edicion)
     assert datos["zonas"] == esperadas and datos["encuadre"] == "difuminado"
-    assert datos["zonas"]["franja_zoom"] is not None
 
 
 def test_editado_al_dia(tmp_path):

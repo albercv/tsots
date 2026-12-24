@@ -1,6 +1,6 @@
 #!/bin/bash
 # Agente de edición: convierte cada carpeta de <dir_edicion>/pendientes/ en un
-# short editado con `claude -p` (Haiku) y SKILL.md; entregar.py lo deja junto al original.
+# short editado con `claude -p` (Sonnet) y SKILL.md; entregar.py lo deja junto al original.
 # Lo lanza la app (edicion.lanzar_agente_edicion) al encolar shorts y al abrirse.
 #   hechos/   la carpeta con resultado.json
 #   errores/  la carpeta con motivo.txt (salida de entregar + final de claude.log)
@@ -99,7 +99,7 @@ while [ "$nuevas" = 1 ]; do
         (cd "$carpeta" && perl -e 'alarm shift; exec @ARGV' "$LIMITE" \
             "$CLAUDE" -p "$INSTRUCCIONES
 
-Trabajo: $carpeta" --model claude-haiku-5-5 --add-dir "$carpeta" \
+Trabajo: $carpeta" --model claude-sonnet-5-6 --effort high --add-dir "$carpeta" \
             --allowedTools "$HERRAMIENTAS" \
             --disallowedTools "NotebookEdit,WebFetch,WebSearch" \
             --setting-sources project,local) > "$carpeta/claude.log" 2>&1
