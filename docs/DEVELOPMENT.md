@@ -481,12 +481,17 @@ shorts when processing**, **Create shorts** button).
 3. Splits the word-level transcript into numbered sentences
    (`trocear_frases`: punctuation, a pause over `PAUSA_FRASE`, or
    `MAX_PALABRAS_FRASE` words, because Whisper sometimes omits full stops).
-4. Asks the caption model (`chat_json`) for up to `2 × max` candidates as
-   sentence ranges, where `max = int(duration // 180)` of the base (worked
-   out before step 2; 0 is a clear "too short" error). Long videos go in
-   parts of `MINUTOS_PARTE` minutes overlapping `MINUTOS_SOLAPE` (3, more
-   than the longest short, so any allowed stretch fits whole in some part)
-   (`partes`); the same range proposed twice is kept once.
+4. Asks the caption model for the video's topics (`segmentar`, windows of
+   `MINUTOS_VENTANA` minutes) and builds the candidates from them
+   (`candidatos_de_temas`): topics that last 60–179 s, the longest stretch of
+   linked topics (`sigue_al_anterior`) that fits, and up to three fragments of
+   each longer topic (`fragmentos`, another call). Topics under
+   `DURACION_MIN` left over are joined with the short ones right after them,
+   even if the subject changes, only until they reach the minimum; the judge
+   decides if the result is worth it. Those that still do not reach it are
+   dropped as `tema_corto`. The limit is `maximo_shorts`: `MAX_POR_TRAMO` for
+   every `MINUTOS_TRAMO` minutes, and 0 under 3 minutes (a clear "too short"
+   error before step 2).
 5. `validar` discards ranges out of bounds, reversed, outside
    `DURACION_MIN`–`DURACION_MAX` (60–179 s) or repeated, and tolerates
    numbers sent as text. Cuts always fall on a sentence boundary, with
@@ -534,8 +539,8 @@ Cancelling kills the runner before its cleanup, so the app deletes
 
 **Constants to tune** (module level, tune them against real videos):
 `DURACION_MIN` / `DURACION_MAX`, `UMBRAL_INTERES`, `UMBRAL_INDEPENDIENTE`,
-`PAUSA_FRASE`, `MAX_PALABRAS_FRASE`, `MARGEN_CORTE`, `MINUTOS_PARTE` /
-`MINUTOS_SOLAPE`, `JUECES`, `PARTES_INTERES`, `MAX_MARCA`. The prompts and the questions put to the judge
+`PAUSA_FRASE`, `MAX_PALABRAS_FRASE`, `MARGEN_CORTE`, `MINUTOS_VENTANA`,
+`MINUTOS_TRAMO`, `MAX_POR_TRAMO`, `JUECES`, `PARTES_INTERES`, `MAX_MARCA`. The prompts and the questions put to the judge
 are in Spanish and not translated.
 
 **The judge and its reserves.** `JUECES` holds decision models only:

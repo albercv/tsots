@@ -215,7 +215,8 @@ def bloques(temas: list[Tema]) -> list[list[Tema]]:
 def candidatos_de_temas(
     temas: list[Tema], frases: list[Frase], duracion: float,
 ) -> tuple[list[Candidato], list[Tema]]:
-    """Candidatos de temas enteros y de tramos de temas seguidos.
+    """Candidatos de temas enteros, de tramos de temas seguidos y de temas
+    cortos sueltos unidos con sus vecinos.
 
     Devuelve `(candidatos, temas_largos)`; los temas de más de DURACION_MAX
     quedan para trocearlos aparte.
@@ -244,6 +245,23 @@ def candidatos_de_temas(
                                  "frase_fin": bloque[mejor].frase_fin,
                                  "titulo": t.titulo})
                 cubiertos.update(id(x) for x in bloque[i:mejor + 1])
+    # Los cortos sueltos seguidos se unen aunque cambien de asunto, solo hasta
+    # llegar al mínimo; el juez dirá si el trozo vale.
+    loose = [id(t) not in cubiertos and largo(t.frase_inicio, t.frase_fin) < DURACION_MIN
+             for t in temas]
+    for i, t in enumerate(temas):
+        for j in range(i, len(temas)):
+            if not loose[j]:
+                break
+            joined_length = largo(t.frase_inicio, temas[j].frase_fin)
+            if joined_length < DURACION_MIN:
+                continue
+            if joined_length <= DURACION_MAX:
+                entradas.append({"frase_inicio": t.frase_inicio,
+                                 "frase_fin": temas[j].frase_fin,
+                                 "titulo": t.titulo})
+                cubiertos.update(id(x) for x in temas[i:j + 1])
+            break
     candidatos = validar({"candidatos": entradas}, frases, duracion)
     for c in candidatos:
         tema = any(t.frase_inicio == c.frase_inicio and t.frase_fin == c.frase_fin

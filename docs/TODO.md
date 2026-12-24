@@ -139,12 +139,6 @@ Pending work, most urgent first. Remove an item when it is merged into
       `python -m videopipeline.shorts_prueba` runs without one, so its scores
       can differ a little from the app's.
 
-- [ ] **Short topics never become shorts.** A topic under `DURACION_MIN`
-      (60 s) is only used if the model marks it as following on from the
-      previous one. In a 10-minute video that jumps from one example to the
-      next, 14 of 20 topics were dropped (`tema_corto`) and both shorts came
-      from the first three minutes. Consider joining neighbours.
-
 - [ ] **Measure the shorts judge reserves.** How many shorts
       `pplx-decider-flash:4b-nvfp4` and `nimble-v3:9b-nvfp4` pick is not
       measured, and `UMBRAL_INTERES` / `UMBRAL_INDEPENDIENTE` were only

@@ -1649,12 +1649,54 @@ def test_candidatos_tramo_mas_largo_que_cabe():
     assert all(c.descarte == "" for c in cs)
 
 
-def test_candidatos_tramo_no_cruza_bloques():
-    frases = _frases_de(3, 40.0)
-    cs, _ = shorts.candidatos_de_temas(_temas_de(3, False), frases, 120.0)
-    assert _rangos(cs) == [(1, 1), (2, 2), (3, 3)]
-    assert {c.descarte for c in cs} == {"tema_corto"}
-    assert all((c.inicio, c.fin) == (0.0, 0.0) for c in cs)
+def _topics_lasting(*seconds: float) -> tuple[list[shorts.Tema], list]:
+    """Temas sueltos (ninguno sigue al anterior) de una frase con esas duraciones."""
+    frases, start = [], 0.0
+    for d in seconds:
+        frases.append(shorts.Frase([Palabra("x.", start, start + d)]))
+        start += d
+    return _temas_de(len(seconds), False), frases
+
+
+def test_candidatos_une_cortos_sueltos_hasta_el_minimo():
+    # Lo justo para llegar a 60 s: mezclar más asuntos de los necesarios empeora el short.
+    cs, _ = shorts.candidatos_de_temas(*_topics_lasting(40, 40, 40), 120.0)
+    assert _rangos(cs) == [(1, 2), (2, 3)]
+    assert {(c.origen, c.descarte) for c in cs} == {("tramo", "")}
+    assert [c.titulo for c in cs] == ["t1", "t2"]
+    cs, _ = shorts.candidatos_de_temas(*_topics_lasting(20, 20, 20, 30), 90.0)
+    assert _rangos(cs) == [(1, 3), (2, 4)]
+
+
+def test_candidatos_cortos_que_no_llegan_al_minimo_se_descartan():
+    for seconds in ((40,), (20, 30)):
+        cs, _ = shorts.candidatos_de_temas(*_topics_lasting(*seconds), 300.0)
+        assert _rangos(cs) == [(k, k) for k in range(1, len(seconds) + 1)]
+        assert {c.descarte for c in cs} == {"tema_corto"}
+        assert all((c.inicio, c.fin) == (0.0, 0.0) for c in cs)
+
+
+def test_candidatos_la_union_no_salta_ni_absorbe_un_tema_que_ya_vale():
+    cs, _ = shorts.candidatos_de_temas(*_topics_lasting(40, 90, 40), 170.0)
+    assert [(c.frase_inicio, c.frase_fin, c.descarte) for c in cs] == [
+        (1, 1, "tema_corto"), (2, 2, ""), (3, 3, "tema_corto")]
+
+
+def test_candidatos_la_union_respeta_el_maximo():
+    # Dos temas cortos con una pausa enorme entre ellos: juntos pasan de 179 s.
+    frases = [shorts.Frase([Palabra("a.", 0.0, 30.0)]),
+              shorts.Frase([Palabra("b.", 200.0, 230.0)])]
+    cs, _ = shorts.candidatos_de_temas(_temas_de(2, False), frases, 230.0)
+    assert [c.descarte for c in cs] == ["tema_corto", "tema_corto"]
+
+
+def test_candidatos_la_union_no_repite_los_tramos_de_un_bloque():
+    # 1-2 ya forman tramo; 3 y 4 son sueltos y se unen entre ellos, no con el 2.
+    _, frases = _topics_lasting(40, 40, 40, 40)
+    temas = _temas_de(2, True) + [shorts.Tema(3, 3, "t3", False),
+                                  shorts.Tema(4, 4, "t4", False)]
+    cs, _ = shorts.candidatos_de_temas(temas, frases, 160.0)
+    assert [(r, c.descarte) for r, c in zip(_rangos(cs), cs)] == [((1, 2), ""), ((3, 4), "")]
 
 
 def test_candidatos_tema_largo_va_a_fragmentos():
@@ -1799,13 +1841,13 @@ def test_seleccionar_descarga_aunque_falle(monkeypatch):
     assert descargados == ["m"]
 
 
-def test_seleccionar_todos_cortos_sin_candidatos(monkeypatch):
+def test_seleccionar_todos_cortos_salen_unidos(monkeypatch):
     temas = {"temas": [{"frase_inicio": i, "titulo": f"t{i}", "sigue_al_anterior": False}
                        for i in range(1, 60, 3)]}  # temas de 30 s sin seguir
     _selec_falsa(monkeypatch, temas, {"candidatos": []})
     sel = shorts.seleccionar(_frases_de(60, 10), 600.0, "m", on_aviso=lambda t: None)
-    assert sel.elegidos == []
-    assert {c.descarte for c in sel.candidatos} == {"tema_corto"}
+    assert len(sel.elegidos) == shorts.MAX_POR_TRAMO
+    assert all(60 <= c.fin - c.inicio < 61 for c in sel.elegidos)
 
 
 def _juez_con_marca(monkeypatch, con, sin):
