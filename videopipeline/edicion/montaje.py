@@ -92,7 +92,6 @@ class Escena:
                                                   for p in m["planos"]])
         self.transiciones = [(t, tipo) for t, tipo in m["transiciones"]]
         self.golpes = m["golpes"]
-        self.margen = piezas.color_margen(estilo.paleta)
         self.siluetas = self.f.limpia and personas.disponible()
         self.piezas = []
         for p in m["piezas"]:
@@ -122,7 +121,7 @@ class Escena:
         imagen = cv2.warpAffine(img, m, (w, h), flags=modo, borderMode=cv2.BORDER_REPLICATE)
         if w >= W and h >= H:
             return imagen
-        lienzo = self._fondo(img, e) if w >= W or not panel else np.full((H, W, 3), self.margen, np.uint8)
+        lienzo = self._fondo(img, e)
         x0, y0, x1, y1 = max(0, x), max(0, y), min(W, x + w), min(H, y + h)
         dentro = imagen[y0 - y:y1 - y, x0 - x:x1 - x]
         if panel and w < W:  # una tarjeta: esquinas de abajo redondeadas (las de arriba las tapa el panel)

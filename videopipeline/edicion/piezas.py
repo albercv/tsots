@@ -312,11 +312,6 @@ class Panel(Pieza):
         raise NotImplementedError
 
 
-def color_margen(paleta: Paleta) -> tuple[int, int, int]:
-    """BGR del borde de abajo del panel: sigue a los lados de un vídeo vertical encogido."""
-    return tuple(int(v) for v in _fondo_panel(paleta)[JUNTA - 10, 45])
-
-
 def _fondo_panel(paleta: Paleta) -> np.ndarray:
     base = paleta.fondo[:3]
     claro = sum(base) > 380

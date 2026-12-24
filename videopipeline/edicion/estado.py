@@ -23,9 +23,9 @@ _MARGEN_TANDA_S = 300  # trabajos de una tanda encolados con estos segundos de d
 
 # (fichero que la marca, fase, fracción del short hecha), de la más avanzada a la menos
 _FASES = (
-    ("salida.mp4", "revisando", 0.85),
-    ("plan.validado.json", "montando", 0.55),
-    ("plan.json", "validando", 0.45),
+    ("tmp", "montando", 0.8),
+    ("verificacion-1.jpg", "revisando", 0.5),
+    ("plan.json", "validando", 0.4),
     ("contexto.md", "decide", 0.2),
 )
 _FASE_INICIAL = ("preparando", 0.05)

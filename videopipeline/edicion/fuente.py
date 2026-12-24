@@ -25,6 +25,7 @@ from videopipeline.vertical import ALTO_VERTICAL, ANCHO_VERTICAL, banner_vertica
 log = logging.getLogger(__name__)
 # sin estas opciones swscale pierde un par de niveles al pasar a RGB
 EXACTO = "area+accurate_rnd+full_chroma_int+full_chroma_inp"
+HZ, PARECIDO = 4000, 0.7  # para comparar el sonido del short con el de la base
 LADO_MAX = 2560  # px: una fuente 4K se lee reducida, que ya sobra para 1080×1920
 FFPROBE = str(Path(FFMPEG).with_name("ffprobe"))
 
@@ -100,6 +101,30 @@ def _sonda(ruta: Path) -> dict:
     return json.loads(salida)["streams"][0]
 
 
+def _sonido(ruta: Path, inicio: float, dur: float) -> np.ndarray:
+    """Mono a 4 kHz: basta para reconocer una voz."""
+    cmd = [FFMPEG, "-v", "error", "-ss", f"{inicio:.5f}", "-i", str(ruta), "-t", f"{dur:.5f}", "-vn", "-ac", "1",
+           "-ar", str(HZ), "-f", "f32le", "-"]
+    return np.frombuffer(subprocess.run(cmd, capture_output=True, check=True).stdout, np.float32)
+
+
+def _mismo_corte(corte: Path, base: Path, inicio: float, dur: float) -> bool:
+    """El short suena como ese tramo de la base. Si el vídeo se volvió a procesar después de crear
+    el short, sus segundos son otros y la imagen no iría con la voz."""
+    a, b = _sonido(corte, 0, dur), _sonido(base, inicio, dur)
+    n, margen, trozo = min(len(a), len(b)), HZ // 20, 2 * HZ
+    if n < 2 * trozo:
+        return False
+    a, b = a[margen:n - margen], b[:n]
+    desfase = max(range(2 * margen + 1), key=lambda d: float(a @ b[d:d + len(a)]))
+    b = b[desfase:desfase + len(a)]
+    k = len(a) // trozo
+    a, b = a[:k * trozo].reshape(k, trozo), b[:k * trozo].reshape(k, trozo)
+    ea, eb = (a * a).sum(1), (b * b).sum(1)
+    con_voz = ea > 0.05 * ea.mean()
+    return bool(((a * b).sum(1) > PARECIDO * np.sqrt(ea * eb))[con_voz].all() and con_voz.any())
+
+
 def abrir(trabajo: Path, datos: dict) -> Fuente:
     trabajo = Path(trabajo)
     video = trabajo / "video.mp4"
@@ -113,6 +138,8 @@ def abrir(trabajo: Path, datos: dict) -> Fuente:
                 raise ValueError("la base ha cambiado desde que se encoló")
             if float(_duracion(base)) < m["inicio"] + dur - 0.3:
                 raise ValueError("la base es más corta que el short")
+            if not _mismo_corte(video, base, m["inicio"], dur):
+                raise ValueError("el short no sale de ese tramo de la base")
             info = _sonda(base)
             k = min(1.0, LADO_MAX / max(info["width"], info["height"]))
             ancho, alto = (round(v * k / 2) * 2 for v in (info["width"], info["height"]))

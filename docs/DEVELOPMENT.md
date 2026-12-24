@@ -621,10 +621,12 @@ face-tracking orders, burned title and banner, plus `subs.ass`. Then:
    camera from `camara.py`, pieces from `piezas.py`, banner, subtitles) and
    muxes them with the audio of `componer.py`.
 
-If the base is missing, changed or shorter than the short, `fuente.abrir`
-falls back to the burned `video.mp4` (`limpia=False`): no camera, and the
+If the base is missing, changed, shorter than the short or does not sound
+like it at that second (`_mismo_corte`: the video was reprocessed after the
+short was made), `fuente.abrir` falls back to the burned `video.mp4` (`limpia=False`): no camera, and the
 types in `plan.DE_BASE_LIMPIA` are not offered. Old queued jobs, with no
-`montaje` key, go that way. Every call to Vision goes through
+`montaje` key, go that way. A short framed on the face without up-to-date
+tracking is rebuilt with the whole picture (`shorts._encuadre_y_cara`). Every call to Vision goes through
 `pantalla.con_limite`, because Vision once hung and stopped the queue.
 
 **CTAs.** Every short (or vertical video) edited with Claude gets three

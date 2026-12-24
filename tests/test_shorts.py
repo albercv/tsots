@@ -1268,6 +1268,17 @@ def test_cada_short_se_monta_desde_su_tramo_de_la_base(ficha_con_base, dir_edici
         assert m.palabras and m.palabras[0].inicio < 5
 
 
+def test_sin_seguimiento_al_dia_no_se_adivina_donde_esta_la_cara(ficha_con_base, dir_edicion, monkeypatch):
+    e = ficha_con_base
+    _crear(e)
+    llamadas = _espiar_encolar(monkeypatch)
+    opciones = shorts.OpcionesShorts(editar=True)
+    for vale in (True, False):
+        monkeypatch.setattr(shorts, "seguimiento_vale", lambda *a, v=vale: v)
+        shorts.editar_existentes(e.ficha, e.config, opciones)
+    assert [{m.encuadre for m in kw["montajes"].values()} for kw in llamadas] == [{"cara"}, {"difuminado"}]
+
+
 def test_editar_video_con_otra_linea_de_tiempo_no_usa_la_base(ficha_con_base, dir_edicion, monkeypatch):
     """Si la base no dura lo mismo que el final, los tiempos no cuadran: se edita el final tal cual."""
     e = ficha_con_base

@@ -1055,11 +1055,14 @@ def crear(ficha: Ficha, config: PipelineConfig, opciones: OpcionesShorts,
     return Resultado(carpeta, len(elegidos))
 
 
-def _ordenes_cara(ficha: Ficha, linea: str, encuadre: str) -> str | None:
-    """El `cara.cmd` de la base entera, si el encuadre lo usa y está al día."""
-    if encuadre != "cara" or not seguimiento_vale(ficha, linea):
-        return None
-    return ficha.ruta("cara.cmd").read_text(encoding="utf-8")
+def _encuadre_y_cara(ficha: Ficha, linea: str, encuadre: str) -> tuple[str, str]:
+    """El encuadre con el que rehacer la imagen y el `cara.cmd` de la base entera.
+    Sin un seguimiento al día no se sabe dónde está la cara: la imagen, entera."""
+    if encuadre != "cara":
+        return encuadre, ""
+    if not seguimiento_vale(ficha, linea):
+        return "difuminado", ""
+    return encuadre, ficha.ruta("cara.cmd").read_text(encoding="utf-8")
 
 
 def _encolar_edicion(carpeta: Path, ficha: Ficha, config: PipelineConfig,
@@ -1069,15 +1072,14 @@ def _encolar_edicion(carpeta: Path, ficha: Ficha, config: PipelineConfig,
     título quemado y su tramo de la base), con las zonas de los subtítulos de
     los shorts, no los del vídeo principal."""
     resolucion = resolucion_video(pasada.base)
-    cara = _ordenes_cara(ficha, pasada.linea, opciones.encuadre)
+    encuadre, cara = _encuadre_y_cara(ficha, pasada.linea, opciones.encuadre)
     config_shorts = replace(config, subtitulos=opciones.subtitulos)
     zonas = {stem: zonas_edicion.calcular(config_shorts, opciones.encuadre, resolucion,
                                           con_titulo=bool(titulo), banner=opciones.banner)
              for stem, _palabras, titulo, _inicio, _fin in cortes}
-    montajes = {stem: Montaje(pasada.base, inicio, opciones.encuadre, config,
+    montajes = {stem: Montaje(pasada.base, inicio, encuadre, config,
                               palabras if opciones.subtitulos else [], titulo,
-                              recortar_ordenes(cara, inicio, fin) if cara else [],
-                              opciones.banner)
+                              recortar_ordenes(cara, inicio, fin), opciones.banner)
                 for stem, palabras, titulo, inicio, fin in cortes}
     return edicion.encolar(carpeta, ficha.nombre, [stem for stem, *_resto in cortes],
                            {stem: palabras for stem, palabras, *_resto in cortes},
@@ -1199,10 +1201,10 @@ def editar_video(ficha: Ficha, config: PipelineConfig, opciones: OpcionesShorts)
     montajes = {}
     # Con otra línea de tiempo (una salida antigua), la base no cuadra con el final.
     if not _subs_bloqueados(ficha) and _base_vale(ficha) and abs(duracion_video(pasada.base) - duracion) < 0.2:
-        cara = _ordenes_cara(ficha, pasada.linea, encuadre)
+        encuadre_base, cara = _encuadre_y_cara(ficha, pasada.linea, encuadre)
         montajes[final.stem] = Montaje(
-            pasada.base, 0.0, encuadre, config_video, palabras if config_video.subtitulos else [],
-            ajustes.get("titulo") or "", recortar_ordenes(cara, 0.0, duracion) if cara else [], None)
+            pasada.base, 0.0, encuadre_base, config_video, palabras if config_video.subtitulos else [],
+            ajustes.get("titulo") or "", recortar_ordenes(cara, 0.0, duracion), None)
     return len(edicion.encolar(
         final.parent, ficha.nombre, [final.stem], {final.stem: palabras},
         opciones.estilo, {final.stem: zonas}, idioma, encuadre,

@@ -429,7 +429,7 @@ listas, B-roll, emojis, transiciones y sonidos, en el estilo que elijas. El orig
   shorts de 60-75 s tardaron 3-4 minutos cada uno.
 - **Avance en la cola:** debajo de la fila del vídeo (también en la edición del propio vídeo) una barra muestra
   cuántos shorts van, en qué paso está el actual (preparando, Claude decide,
-  validando, montando el vídeo, revisando) y el tiempo que falta, estimado
+  validando, revisando, montando el vídeo) y el tiempo que falta, estimado
   con lo que tardaron los ya hechos. Al terminar la tanda dice cuántos se
   editaron y cuántos fallaron; al pasar el ratón por la fila, cuáles.
 - **Cruz roja y transiciones:** la cruz ❌ con el zumbido de error solo sale
@@ -443,8 +443,8 @@ listas, B-roll, emojis, transiciones y sonidos, en el estilo que elijas. El orig
 - **Cámara:** cada short se monta otra vez desde el vídeo limpio, sin
   subtítulos, así que la cámara puede pasar de un plano abierto a un primer
   plano de quien habla, apartarse para un gráfico y volver, y los subtítulos
-  quedan nítidos encima. Si el vídeo procesado ya no está (o es un vídeo
-  suelto), se edita el short acabado tal cual: sin movimientos de cámara,
+  quedan nítidos encima. Si el vídeo procesado ya no está o se volvió a
+  procesar después de crear el short (o es un vídeo suelto), se edita el short acabado tal cual: sin movimientos de cámara,
   frases gigantes ni texto ampliado.
 - **Recursos visuales:** Claude elige el mejor para cada momento: frases
   gigantes que salen palabra a palabra, comparaciones «esto o aquello»,

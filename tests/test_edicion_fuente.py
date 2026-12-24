@@ -20,7 +20,7 @@ def base(tmp_path_factory):
     ruta = tmp_path_factory.mktemp("base") / "base.mp4"
     grises = b"".join(np.full((360, 640, 3), 60 + n % 100, np.uint8).tobytes() for n in range(192))
     subprocess.run([FFMPEG, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "640x360", "-r", "24",
-                    "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-qp", "0",
+                    "-i", "-", "-f", "lavfi", "-i", "anoisesrc=d=8:c=pink:seed=1:r=48000", "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-qp", "0",
                     "-pix_fmt", "yuv420p", str(ruta)], input=grises, check=True)
     return ruta
 
@@ -60,12 +60,12 @@ def test_banner_a_su_altura(tmp_path, base):
     assert ruta.exists() and 0 < y < 1920
 
 
-@pytest.mark.parametrize("caso", ["sin", "cambiada", "borrada", "corta"])
+@pytest.mark.parametrize("caso", ["sin", "cambiada", "borrada", "corta", "de otro tramo"])
 def test_sin_base_fiable_se_usa_el_short(tmp_path, base, caso):
     corte(base, tmp_path)
     copia = tmp_path / "copia.mp4"
     copia.write_bytes(base.read_bytes())
-    m = fuente.guardar(montaje(copia, inicio=6.0 if caso == "corta" else 2.0), tmp_path)
+    m = fuente.guardar(montaje(copia, inicio={"corta": 6.0, "de otro tramo": 2.4}.get(caso, 2.0)), tmp_path)
     if caso == "cambiada":
         os.utime(copia, (1, 1))
     elif caso == "borrada":

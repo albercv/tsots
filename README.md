@@ -433,7 +433,7 @@ transitions and sounds, in the style you choose. The untouched original stays wh
   touched). Shorts of 60-75 s took 3-4 minutes each.
 - **Progress in the queue:** under the video's row (also for a video's own edit) a bar shows how many
   shorts are done, which step the current one is in (preparing, Claude
-  decides, validating, rendering, checking) and the estimated time left,
+  decides, validating, checking, rendering) and the estimated time left,
   based on how long the finished ones took. When the batch ends it shows how
   many were edited and how many failed; hover the row to see which.
 - **Red cross and transitions:** the ❌ with the error buzzer only shows when
@@ -447,8 +447,8 @@ transitions and sounds, in the style you choose. The untouched original stays wh
 - **Camera:** each short is rebuilt from the clean video, without subtitles,
   so the camera can go from a wide shot to a close-up of whoever is speaking,
   move aside for a graphic and go back, and the subtitles stay sharp on top.
-  If the processed video is no longer there (or the video is loose), the
-  finished short is edited as it is: no camera moves, giant phrases or
+  If the processed video is no longer there or was processed again after the
+  short was made (or the video is loose), the finished short is edited as it is: no camera moves, giant phrases or
   magnified text.
 - **Visuals:** Claude picks the best one for each moment: giant phrases that
   appear word by word, "this vs that" comparisons, lists that fill up,
