@@ -751,6 +751,7 @@ class OpcionesShorts:
     editar: bool = False
     estilo: str = "divertido"
     banner: Path | None = None  # la imagen que se quema bajo los subtítulos
+    musica: bool = False  # música de fondo en los editados con Claude
 
     @classmethod
     def de_datos(cls, datos: dict) -> OpcionesShorts:
@@ -759,7 +760,8 @@ class OpcionesShorts:
                        datos.get("encuadre", "cara"),
                        bool(datos.get("editar", False)),
                        datos.get("estilo", "divertido"),
-                       Path(datos["banner"]) if datos.get("banner") else None)
+                       Path(datos["banner"]) if datos.get("banner") else None,
+                       bool(datos.get("musica", False)))
         if opciones.estilo not in estilos.IDS:
             raise ValueError(f"estilo inválido: {opciones.estilo!r} "
                              f"(esperado uno de {estilos.IDS})")
@@ -1066,7 +1068,8 @@ def _encolar_edicion(carpeta: Path, nombre: str, config: PipelineConfig,
     return edicion.encolar(carpeta, nombre, [stem for stem, *_resto in cortes],
                            {stem: palabras for stem, palabras, _titulo in cortes},
                            opciones.estilo, zonas, config.idioma_subs, opciones.encuadre,
-                           dir_edicion=edicion.DIR_EDICION, marca=config.contexto_marca)
+                           dir_edicion=edicion.DIR_EDICION, marca=config.contexto_marca,
+                           musica=opciones.musica)
 
 
 def _ya_en_cola(archivo: Path) -> bool:
@@ -1181,4 +1184,5 @@ def editar_video(ficha: Ficha, config: PipelineConfig, opciones: OpcionesShorts)
     return len(edicion.encolar(
         final.parent, ficha.nombre, [final.stem], {final.stem: palabras},
         opciones.estilo, {final.stem: zonas}, idioma, encuadre,
-        dir_edicion=edicion.DIR_EDICION, grupo=str(final), marca=config.contexto_marca))
+        dir_edicion=edicion.DIR_EDICION, grupo=str(final), marca=config.contexto_marca,
+        musica=opciones.musica))

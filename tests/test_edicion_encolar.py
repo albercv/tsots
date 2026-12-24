@@ -47,3 +47,15 @@ def test_encolar_guarda_la_marca(tmp_path):
     sin = _llamar(carpeta, d)[0]
     assert json.loads((con / "trabajo.json").read_text())["marca"] == "Hablo a pymes"
     assert json.loads((sin / "trabajo.json").read_text())["marca"] == ""
+
+
+def test_encolar_sin_musica_salvo_que_se_pida(tmp_path):
+    carpeta = tmp_path / "c"
+    carpeta.mkdir()
+    (carpeta / "s.mp4").write_bytes(b"V")
+    d = tmp_path / "ed"
+    con = encolar(carpeta, "ep", ["s"], {}, "formal", {}, "es", "cara",
+                  dir_edicion=d, musica=True)[0]
+    sin = _llamar(carpeta, d)[0]
+    assert json.loads((con / "trabajo.json").read_text())["musica"] is True
+    assert json.loads((sin / "trabajo.json").read_text())["musica"] is False

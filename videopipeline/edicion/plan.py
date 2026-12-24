@@ -1,6 +1,6 @@
 """Plan de edición (plan.json): esquema, lectura/escritura y validación.
 
-Los mensajes de error los lee Haiku: en español, con el índice del momento,
+Los mensajes de error los lee Claude: en español, con el índice del momento,
 qué falla y qué se permite.
 """
 import json
@@ -451,7 +451,7 @@ def _repite(a: list[str], b: list[str]) -> bool:
 
 
 def sugerencias(plan: Plan, pantalla: list | None) -> list[str]:
-    """Avisos que no bloquean: Haiku puede aplicarlos o ignorarlos."""
+    """Avisos que no bloquean: Claude puede aplicarlos o ignorarlos."""
     sug = []
     for i, m in enumerate(plan.momentos):
         if m.tipo != "etiqueta" or not pantalla or not isinstance(m.texto, list):

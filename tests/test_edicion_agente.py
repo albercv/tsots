@@ -55,7 +55,8 @@ def test_exito(tmp_path, video_vertical):
     assert (origen.parent / f"{NOMBRE}.editado.mp4").exists()
     assert (hecho / "resultado.json").exists() and not (hecho / "video.mp4").exists()
     args = (hecho / "args.bin").read_text().split("\0")[:-1]
-    assert args[args.index("--model") + 1] == "claude-haiku-5-5"
+    assert args[args.index("--model") + 1] == "claude-sonnet-5-6"
+    assert args[args.index("--effort") + 1] == "high"
     assert args[1].endswith(f"\n\nTrabajo: {edi / 'pendientes' / NOMBRE}")
     assert "@PYTHON@" not in args[1]
     permitidas = args[args.index("--allowedTools") + 1].split(",")

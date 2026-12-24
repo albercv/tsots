@@ -119,7 +119,12 @@ def test_recorte_y_descarte():
 
 def test_plan_vacio():
     s = der([])
-    assert s.piezas == [] and [e.tipo for e in s.sfx] == ["boom"] and s.musica == D.musica
+    assert s.piezas == [] and [e.tipo for e in s.sfx] == ["boom"]
+
+
+def test_musica_solo_si_se_pide():
+    assert der([]).musica is None
+    assert derivar(Plan([], None), ZONAS, D, 20.0, musica=True).musica == D.musica
 
 
 def _trabajo(tmp_path, video, momentos, final=None):

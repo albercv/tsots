@@ -1,4 +1,4 @@
-"""Escribe contexto.md: lo que Haiku lee para decidir los momentos del short."""
+"""Escribe contexto.md: lo que Claude lee para decidir los momentos del short."""
 import argparse
 import json
 import math
@@ -56,7 +56,7 @@ def _num(v: float) -> str:
 
 
 def crear_trabajo(video: Path, estilo: str, encuadre: str, srt: Path | None = None,
-                  trabajo: Path | None = None) -> Path:
+                  trabajo: Path | None = None, musica: bool = False) -> Path:
     """Modo interactivo: la carpeta de trabajo de un vídeo suelto (con su trabajo.json)."""
     from videopipeline.difusion import _enlazar_o_copiar
     from videopipeline.steps import resolucion_video
@@ -78,7 +78,7 @@ def crear_trabajo(video: Path, estilo: str, encuadre: str, srt: Path | None = No
         "destino": str(video.with_name(f"{video.stem}.editado.mp4")),
         "origen_tam": info.st_size, "origen_mtime": info.st_mtime,
         "estilo": estilo, "idioma": "es", "resolucion": [1080, 1920],
-        "encuadre": encuadre, "zonas": zonas,
+        "encuadre": encuadre, "zonas": zonas, "musica": musica,
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     return trabajo
 
@@ -155,11 +155,12 @@ def main(args: list[str]) -> int:
         ap.add_argument("--encuadre", default="cara")
         ap.add_argument("--srt")
         ap.add_argument("--trabajo", dest="carpeta")
+        ap.add_argument("--musica", action="store_true")
         a = ap.parse_args(args)
         if a.video:
             trabajo = crear_trabajo(Path(a.video), a.estilo, a.encuadre,
                                     Path(a.srt) if a.srt else None,
-                                    Path(a.carpeta) if a.carpeta else None)
+                                    Path(a.carpeta) if a.carpeta else None, a.musica)
             preparar(trabajo)
             print(trabajo)
         elif a.trabajo:

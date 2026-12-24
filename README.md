@@ -424,8 +424,8 @@ sounds, in the style you choose. The untouched original stays where it is.
 - One job per short (or video) is queued in `~/TSOTS/edicion/pendientes/`. When the
   processing queue ends (and when the app opens) TSOTS launches
   `lanzador/edicion/procesar_pendientes.sh`. It runs `claude -p --model
-  claude-haiku-5-5` once per job, one after another, with a 1200 s limit
-  per job (`TSOTS_EDICION_LIMITE`). Haiku only decides the moments; labels,
+  claude-sonnet-5-6` once per job, one after another, with a 1200 s limit
+  per job (`TSOTS_EDICION_LIMITE`). Claude only decides the moments; labels,
   counters, emojis, transitions, zooms and sounds come from code, and the
   code renders. The result is checked and saved as
   `NN - title.editado.mp4` next to the original; for a video, it is
@@ -463,7 +463,8 @@ sounds, in the style you choose. The untouched original stays where it is.
     Vision does not answer within 30 s, that short is edited without screen
     reading instead of stalling the queue.
   - **B-roll credits:** the clips used are saved in the job's `broll.json`.
-- **Background music:** put royalty-free tracks in
+- **Background music:** off by default; turn it on with the **Background
+  music** box in the Shorts section. Put royalty-free tracks in
   `~/TSOTS/musica/divertido/`, `formal/` and `academico/` (mp3, wav, m4a,
   aac, flac or ogg). Each short takes the next track of its style in turn, so
   two shorts in a row never share a track, looped or trimmed to the short's

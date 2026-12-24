@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: The Silence of the Shorts\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 10:14+0100\n"
+"POT-Creation-Date: 2026-12-24 09:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -237,6 +237,9 @@ msgid "Aviso"
 msgstr ""
 
 msgid "Añade la etiqueta de colaboración pagada desde la app de Instagram o Facebook"
+msgstr ""
+
+msgid "Añade música de fondo a los vídeos editados con Claude: tus pistas de ~/TSOTS/musica o, sin ellas, una sintetizada."
 msgstr ""
 
 msgid "Añade otro fotograma del vídeo u otra imagen. También puedes arrastrar imágenes aquí."
@@ -556,7 +559,7 @@ msgid ""
 "Divertido: ritmo ágil, zooms y emojis.\n"
 "Formal: sobrio, sin adornos.\n"
 "Académico: claro y didáctico, con rótulos de apoyo.\n"
-"Claude (Haiku) edita cada short en segundo plano al acabar el lote, con la cuenta que tengas iniciada en `claude`."
+"Claude (Sonnet) edita cada short en segundo plano al acabar el lote, con la cuenta que tengas iniciada en `claude`."
 msgstr ""
 
 msgid "Dom"
@@ -1274,6 +1277,9 @@ msgid "Más lento: analiza el vídeo."
 msgstr ""
 
 msgid "Música"
+msgstr ""
+
+msgid "Música de fondo"
 msgstr ""
 
 msgid "Nada que hacer"

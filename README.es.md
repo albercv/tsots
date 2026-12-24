@@ -420,8 +420,8 @@ sonidos, en el estilo que elijas. El original queda intacto donde estaba.
 - Se encola un trabajo por short (o vídeo) en `~/TSOTS/edicion/pendientes/`. Cuando
   termina la cola de procesamiento (y al abrir la app) TSOTS lanza
   `lanzador/edicion/procesar_pendientes.sh`. Este ejecuta `claude -p
-  --model claude-haiku-5-5` una vez por trabajo, uno tras otro, con un
-  límite de 1200 s por trabajo (`TSOTS_EDICION_LIMITE`). Haiku solo decide
+  --model claude-sonnet-5-6` una vez por trabajo, uno tras otro, con un
+  límite de 1200 s por trabajo (`TSOTS_EDICION_LIMITE`). Claude solo decide
   los momentos; rótulos, contadores, emojis, transiciones, zooms y sonidos
   salen de código, y el código renderiza. El resultado se comprueba y se
   guarda como `NN - título.editado.mp4` junto al original; en un vídeo, es
@@ -461,7 +461,8 @@ sonidos, en el estilo que elijas. El original queda intacto donde estaba.
     lugar de parar la cola.
   - **Créditos del B-roll:** los clips usados se guardan en el `broll.json`
     del trabajo.
-- **Música de fondo:** mete pistas libres de derechos en
+- **Música de fondo:** está apagada; se activa con la casilla **Música de
+  fondo** de la sección Shorts. Mete pistas libres de derechos en
   `~/TSOTS/musica/divertido/`, `formal/` y `academico/` (mp3, wav, m4a,
   aac, flac u ogg). Cada short coge la siguiente pista de su estilo por
   turno, así que dos shorts seguidos nunca repiten pista, repetida o

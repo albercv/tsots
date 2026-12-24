@@ -54,9 +54,11 @@ def _lineas(texto) -> list[str]:
 
 
 def derivar(plan: Plan, zonas: dict, estilo: Estilo, duracion: float,
-            pantalla: list | None = None, semilla: int = 0, cta: bool = True) -> Specs:
+            pantalla: list | None = None, semilla: int = 0, cta: bool = True,
+            musica: bool = False) -> Specs:
     """`semilla` elige la primera transición: cada short empieza la rotación en otra.
-    `cta` añade me gusta, comentar y seguir, y adelanta el final para dejar sitio a seguir."""
+    `cta` añade me gusta, comentar y seguir, y adelanta el final para dejar sitio a seguir.
+    `musica` pone la de fondo del estilo; por defecto, ninguna."""
     piezas: list[Pieza] = []
     sfx: list[EventoSfx] = []
 
@@ -152,7 +154,7 @@ def derivar(plan: Plan, zonas: dict, estilo: Estilo, duracion: float,
             sonido("tap", m.t, freq=FREQS_TAP[taps % len(FREQS_TAP)])
             taps += 1
     sfx.sort(key=lambda e: e.t)
-    return Specs(piezas, sfx, _zooms(plan, zonas, estilo, duracion), estilo.musica)
+    return Specs(piezas, sfx, _zooms(plan, zonas, estilo, duracion), estilo.musica if musica else None)
 
 
 def _zooms(plan: Plan, zonas: dict, estilo: Estilo, duracion: float) -> list[Zoom]:
@@ -281,7 +283,8 @@ def renderizar(trabajo: Path, borrador: bool = False) -> Path:
     duracion = float(componer._duracion(video))
     ruta_pantalla = trabajo / "pantalla.json"
     muestras = ocr.cargar(ruta_pantalla) if ruta_pantalla.exists() else None
-    specs = derivar(plan, zonas, estilo, duracion, muestras, zlib.crc32(trabajo.name.encode("utf-8")))
+    specs = derivar(plan, zonas, estilo, duracion, muestras, zlib.crc32(trabajo.name.encode("utf-8")),
+                    musica=bool(datos.get("musica")))  # un trabajo antiguo no trae la clave: sin música
     tmp = trabajo / "tmp"
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir()

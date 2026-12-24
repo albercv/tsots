@@ -694,6 +694,8 @@ def test_opciones_shorts_de_datos():
     assert shorts.OpcionesShorts.de_datos({"banner": "/b/banner.png"}).banner == Path(
         "/b/banner.png")
     assert shorts.OpcionesShorts.de_datos({"banner": None}).banner is None
+    assert not shorts.OpcionesShorts.de_datos({}).musica
+    assert shorts.OpcionesShorts.de_datos({"musica": True}).musica
     with pytest.raises(ValueError, match="encuadre"):
         shorts.OpcionesShorts.de_datos({"encuadre": "zoom"})
 

@@ -1,4 +1,4 @@
-"""Hoja de contactos (verificacion.png) de salida.mp4 para que Haiku la revise."""
+"""Hoja de contactos (verificacion.png) de salida.mp4 para que Claude la revise."""
 import io
 import json
 import subprocess

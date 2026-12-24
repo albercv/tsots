@@ -10,7 +10,7 @@ Pending work, most urgent first. Remove an item when it is merged into
 - [ ] **Style per short** instead of one style for the whole batch.
 - [ ] **Pre-check in `procesar_pendientes.sh`** that the original is
       unchanged before running `claude`: today a superseded job still spends
-      a Haiku run before `entregar` rejects it ("origen cambiado").
+      a Claude run before `entregar` rejects it ("origen cambiado").
       para".
 - [ ] **Real-app acceptance of Edit with Claude:** create shorts of an
       episode with the box ticked, wait for `hechos/`, open two edited
