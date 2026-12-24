@@ -186,6 +186,20 @@ def test_limpiar_hechos_funciona_en_reposo(qtbot, tmp_path, monkeypatch):
     assert ventana.modelo_cola.rowCount() == 1
 
 
+def test_aviso_largo_se_lee_entero_en_la_fila(qtbot, tmp_path, monkeypatch):
+    ventana = _ventana(qtbot, tmp_path, monkeypatch)
+    ventana.modelo_cola.anadir([(Path("/v/a.mp4"), None), (Path("/v/b.mp4"), None)])
+    ventana.resize(1200, 920)
+    ventana.show()
+    qtbot.wait(50)  # ya pintada: el aviso llega con el vídeo en marcha
+    vista, indice = ventana.vista_cola, ventana.modelo_cola.index(0)
+    una_linea = vista.visualRect(indice).height()
+    ventana.ejecutor.aviso.emit(0, "un motivo largo que no cabe en el ancho " * 4)
+    qtbot.waitUntil(lambda: vista.visualRect(indice).height() > una_linea, timeout=1000)
+    assert vista.horizontalScrollBar().maximum() == 0
+    assert vista.visualRect(ventana.modelo_cola.index(1)).top() > vista.visualRect(indice).bottom()
+
+
 def test_aviso_actualiza_fila(qtbot, tmp_path, monkeypatch):
     ventana = _ventana(qtbot, tmp_path, monkeypatch)
     ventana.anadir_videos(_videos(tmp_path, "a.mp4"))

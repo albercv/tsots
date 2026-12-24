@@ -96,12 +96,12 @@ class ModeloCola(QAbstractListModel):
             if trabajo.estado == EstadoTrabajo.HECHO and trabajo.n_shorts:
                 partes.append(_("+ 1 short") if trabajo.n_shorts == 1
                               else _("+ {n} shorts").format(n=trabajo.n_shorts))
+            if trabajo.aviso:
+                partes.append(f"⚠ {trabajo.aviso.splitlines()[0]}")
             if trabajo.resumen:
                 partes.append(trabajo.resumen)
             if trabajo.ocupa > 0:
                 partes.append(f"· {round(trabajo.ocupa / 1_000_000)} MB")
-            if trabajo.aviso:
-                partes.append("⚠")
             return " ".join(partes)
         if role == Qt.ItemDataRole.ToolTipRole:
             piezas = [t for t in (trabajo.error, trabajo.aviso) if t]

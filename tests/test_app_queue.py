@@ -115,7 +115,7 @@ def test_aviso_en_display_y_tooltip(qtbot):
     m.anadir([(Path("/v/a.mp4"), None)])
     m.actualizar(0, estado=EstadoTrabajo.HECHO, aviso="subs fallaron")
     texto = m.data(m.index(0), Qt.ItemDataRole.DisplayRole)
-    assert "⚠" in texto
+    assert "⚠ subs fallaron" in texto
     assert "subs fallaron" in m.data(m.index(0), Qt.ItemDataRole.ToolTipRole)
 
 
