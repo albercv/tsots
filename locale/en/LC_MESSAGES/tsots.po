@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: The Silence of the Shorts\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 09:02+0100\n"
+"POT-Creation-Date: 2026-12-24 18:50+0100\n"
 "PO-Revision-Date: 2026-09-11 08:30+0200\n"
 "Last-Translator: Alberto Carrasco <alberto.carrasco@evolve2digital.com>\n"
 "Language-Team: English\n"
@@ -2132,6 +2132,9 @@ msgstr "Short {n} of {total}"
 
 msgid "Shorts"
 msgstr "Shorts"
+
+msgid "Shorts elegidos sin tener en cuenta tu contexto de marca: con él no pasaba ninguno."
+msgstr "Shorts chosen without your brand context: with it, none passed."
 
 msgid "Shorts: elige cuáles y cuándo"
 msgstr "Shorts: choose which and when"

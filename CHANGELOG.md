@@ -2,6 +2,38 @@
 
 All notable changes, newest first. Same text as the [GitHub Releases](https://github.com/albercv/tsots/releases).
 
+## v1.18.0 — 2026-12-24
+
+### New since v1.17.1
+
+**Edited shorts, rebuilt** (#89)
+- **Edit with Claude** now builds each short again from the clean video, so the camera really moves: wide, medium and close-up shots of whoever is speaking.
+- New visuals: giant phrases word by word, "this or that" comparisons, lists that fill up and half-screen B-roll. Labels, titles, icons, figures, transitions and calls to action are redesigned.
+- Claude Sonnet 5.6 does the editing (it was Haiku 5.5). It checks frames of its own plan before rendering and corrects it. In our tests with 60 to 75 second shorts, each one took 2.5 to 4.5 minutes and used the equivalent of $0.30 to $0.46 at API prices from the Claude plan, clearly more than before.
+- If you edit existing shorts again, their framing, subtitles and banner come from the current settings in the panel.
+- If the processed video is gone, or was processed again after the short was made, the finished short is edited instead, without camera moves or giant phrases.
+
+**Background music is off by default** (#89)
+- Turn it on with **Background music** in the Shorts section.
+
+**Captions, X and LinkedIn posts in the speaker's own words** (#85, #87)
+- The local model drafts them reusing sentences from the video. A local reviewer with fixed rules looks for typical AI phrasing and asks for another draft; a text that still fails is replaced with literal sentences from the transcript.
+- Texts stay close to the transcript, so they can carry over spoken fillers and transcription errors. They have not been measured with an AI detector.
+- New **Closing** field for each profile in **Brand…**: pasted as written at the end of the caption and the LinkedIn post.
+
+**Direct TikTok posts** (#85)
+- "Everyone" (if your account offers it) and comments, duets and stitches are now selected from the start. TikTok's Content Sharing Guidelines ask for no preselected options, so this can affect the audit of your own TikTok app.
+
+**Subtitle preview** (#84)
+- The sample text follows the app language. Contributed by isboston.
+
+**For contributors** (#88)
+- Tests that use the real social media account only run with `TSOTS_REAL_NETWORK_TESTS=1`.
+
+**Upgrading:**
+- Download `main` again, or run `git pull`.
+- Reopen the app.
+
 ## v1.17.1 — 2026-12-14
 
 ### New since v1.17.0
