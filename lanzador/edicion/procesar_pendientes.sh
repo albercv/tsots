@@ -4,6 +4,8 @@
 # Lo lanza la app (edicion.lanzar_agente_edicion) al encolar shorts y al abrirse.
 #   hechos/   la carpeta con resultado.json
 #   errores/  la carpeta con motivo.txt (salida de entregar + final de claude.log)
+# Con la cuota de Claude agotada no falla nada: el trabajo sigue en pendientes/ y se
+# reintenta cada 10 min hasta que vuelva.
 set -u
 
 DIR="${1:?uso: procesar_pendientes.sh <dir_edicion>}"
@@ -11,6 +13,7 @@ AQUI="$(cd "$(dirname "$0")" && pwd)"
 RAIZ="$(cd "$AQUI/../.." && pwd)"
 PYTHON="${TSOTS_EDICION_PYTHON:-$RAIZ/.venv-clearvoice/bin/python}"  # la variable es solo para los tests
 LIMITE="${TSOTS_EDICION_LIMITE:-1200}"  # segundos por carpeta
+ESPERA="${TSOTS_EDICION_ESPERA:-600}"  # segundos entre intentos sin cuota (mucho menos que el bloqueo)
 
 ahora() { date '+%F %T'; }
 
@@ -57,6 +60,22 @@ mover() {
     fi
 }
 
+# El aviso de cuota agotada con el que acaba claude.log («You've hit your 5-hour limit ·
+# resets 9:10pm (Europe/Madrid)»); falla si acabó por otra cosa.
+sin_cuota() {
+    tail -n 3 "$carpeta/claude.log" \
+        | grep -m1 -E "^You.ve (hit|reached) your .*(limit|budget)|^You.re out of usage credits"
+}
+
+# Quita de la carpeta lo que no estaba en $1 (un nombre por línea): el siguiente
+# intento empieza de cero, sin el plan ni el montaje a medias del anterior.
+limpiar() {
+    local ruta
+    for ruta in "$carpeta"/* "$carpeta"/.[!.]*; do
+        printf '%s\n' "$1" | grep -qxF -- "${ruta##*/}" || rm -rf "$ruta"
+    done
+}
+
 # Se repasa pendientes/ hasta no encontrar nada nuevo: la carpeta de un vídeo que
 # termina mientras tanto (su arranque salió por el bloqueo) entra en esta ejecución.
 # Cada nombre se procesa una vez como mucho, así que una carpeta que no se pudo
@@ -70,9 +89,11 @@ while [ "$nuevas" = 1 ]; do
         [ -d "$carpeta" ] || continue
         carpeta="${carpeta%/}"
         case "$vistas" in *"/${carpeta##*/}/"*) continue ;; esac
+        previas="$vistas"
         vistas="$vistas${carpeta##*/}/"
         nuevas=1
         touch "$DIR/.bloqueo"
+        archivos="$(ls -A "$carpeta")"
         date +%s > "$carpeta/inicio"  # para el avance que se ve en la cola
         if [ -z "$CLAUDE" ]; then
             echo "No se encuentra claude (ni en PATH, ni en ~/.local/bin, ni en /opt/homebrew/bin)" \
@@ -107,6 +128,13 @@ Trabajo: $carpeta" --model claude-sonnet-5-6 --effort high --add-dir "$carpeta" 
         # Solo entregar.py entrega, y solo si la salida pasa sus comprobaciones.
         if destino="$(cd "$carpeta" && "$PYTHON" -m videopipeline.edicion.entregar "$carpeta" 2>&1)"; then
             mover hechos "editado $destino"
+            continue
+        fi
+        if aviso="$(sin_cuota)"; then
+            limpiar "$archivos"
+            echo "$(ahora) ${carpeta##*/}: en pausa, sin cuota de Claude ($aviso); se reintenta en $((ESPERA / 60)) min"
+            vistas="$previas"  # sigue pendiente: otra vuelta lo repite
+            sleep "$ESPERA"
             continue
         fi
         {

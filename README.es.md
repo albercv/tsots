@@ -477,6 +477,9 @@ listas, B-roll, emojis, transiciones y sonidos, en el estilo que elijas. El orig
   ponerla en tus vídeos.
 - Los trabajos terminados van a `~/TSOTS/edicion/hechos/`; los fallidos, a
   `errores/` con un `motivo.txt`. Log: `~/TSOTS/edicion/agente.log`.
+- **Si se agota tu cuota de Claude**, ningún short falla: el trabajo sigue en
+  la cola, el agente lo reintenta cada 10 minutos y continúa cuando la cuota
+  vuelve. La pausa queda anotada en `agente.log`.
 - **Publicar shorts…** sube el archivo editado si existe y lo marca
   "(editado)". Sigue habiendo un solo registro de publicación por short.
   **Publicar…** en un vídeo sube su archivo editado si es más nuevo que el
