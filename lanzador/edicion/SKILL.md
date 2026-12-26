@@ -53,13 +53,19 @@ terminen. No los lances en segundo plano.
    - ¿La flecha, el círculo o la lupa señalan el texto correcto?
    - ¿Hay un tramo de más de 6 u 8 s en el que solo hay planos de la persona y
      se dice algo que merecía un recurso? ¿O dos recursos iguales seguidos?
-   Corrige `plan.json` y repite los pasos 3 y 4, tres veces como mucho. No
+   Corrige `plan.json` con Edit, momento a momento, o reescríbelo entero con
+   Write; nunca con un script (Python, `sed`…), que se deniega. Repite los
+   pasos 3 y 4, tres veces como mucho. No
    renderices un cambio que no hayas visto: si en la última pasada algo sigue
    sin convencer, quítalo.
 5. Ejecuta `./tsots renderizar .`.
 6. Para. No ejecutes nada más ni toques ningún otro fichero.
 
-Si un comando te pide aprobación o se deniega, no busques otra forma: para.
+Si un comando te pide aprobación o se deniega, no busques otra forma de
+ejecutarlo: déjalo y sigue por el paso en el que estabas, solo con Read, Edit y
+Write sobre `plan.json` y los comandos `./tsots` de arriba. No acabes sin
+renderizar un plan que da `OK` por eso: quita lo que no te convenza y termina.
+Para solo si lo que se deniega es uno de esos comandos `./tsots`.
 
 ## Cómo se monta
 
