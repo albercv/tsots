@@ -125,6 +125,43 @@ def test_tiempo_agotado(tmp_path, video_vertical):
     assert "Tiempo agotado" in (edi / "errores" / NOMBRE / "motivo.txt").read_text()
 
 
+@pytest.mark.parametrize("aviso", [
+    "You've hit your 5-hour limit · resets 9:10pm (Europe/Madrid)",
+    "You've hit your weekly limit · resets Jan 2, 11am (Europe/Madrid)",
+    "You're out of usage credits. Switch to another model to continue.",
+])
+def test_sin_cuota_espera_y_repite_los_trabajos(tmp_path, video_vertical, aviso):
+    """Los dos trabajos acaban editados, y el cortado a medias empieza de cero."""
+    edi, origen = _trabajo(tmp_path, video_vertical)
+    _trabajo(tmp_path, video_vertical, "short 2")
+    r = _ejecutar(tmp_path, edi, f"""
+basename "$PWD" >> '{tmp_path}/llamadas'
+if [ "$(wc -l < '{tmp_path}/llamadas')" -le 1 ]; then
+    mkdir tmp broll; echo a medias | tee plan.json .oculto broll/x > /dev/null
+    echo "{aviso}"; exit 1
+fi
+ls -A > vistos.txt
+cp video.mp4 salida.mp4
+""", TSOTS_EDICION_ESPERA="0")
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "llamadas").read_text().split("\n")[:-1] == [NOMBRE, "short 2", NOMBRE]
+    assert f"{NOMBRE}: en pausa, sin cuota de Claude ({aviso})" in r.stdout
+    assert not list((edi / "errores").iterdir()) and not list((edi / "pendientes").iterdir())
+    vistos = (edi / "hechos" / NOMBRE / "vistos.txt").read_text().split("\n")
+    assert {"video.mp4", "trabajo.json"} <= set(vistos)
+    assert not {"plan.json", ".oculto", "broll", "tmp"} & set(vistos)
+    assert (origen.parent / f"{NOMBRE}.editado.mp4").exists()
+    assert not (edi / ".bloqueo").exists()
+
+
+def test_hablar_de_un_limite_no_es_quedarse_sin_cuota(tmp_path, video_vertical):
+    edi, _ = _trabajo(tmp_path, video_vertical)
+    r = _ejecutar(tmp_path, edi, "echo \"El short dice: You've hit your 5-hour limit\"\n",
+                  TSOTS_EDICION_ESPERA="0")
+    assert r.returncode == 0, r.stderr
+    assert (edi / "errores" / NOMBRE / "motivo.txt").exists()
+
+
 @pytest.mark.skipif(Path("/opt/homebrew/bin/claude").exists(),
                     reason="el script también busca claude en /opt/homebrew/bin")
 def test_sin_claude(tmp_path, video_vertical):

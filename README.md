@@ -478,6 +478,9 @@ transitions and sounds, in the style you choose. The untouched original stays wh
   per short. Only use music whose license allows it in your videos.
 - Finished jobs go to `~/TSOTS/edicion/hechos/`; failed ones to
   `errores/` with a `motivo.txt`. Log: `~/TSOTS/edicion/agente.log`.
+- **When your Claude usage limit runs out**, no short fails: the job stays in
+  the queue, the agent tries again every 10 minutes and carries on when the
+  limit resets. The pause is noted in `agente.log`.
 - **Publish shorts…** uploads the edited file when it exists and marks it
   "(edited)". There is still one publication record per short.
   **Publish…** on a video uploads its edited file when it is newer than the
